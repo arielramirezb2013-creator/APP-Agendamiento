@@ -2235,6 +2235,16 @@ function pyodideIndexURL(){
   try{ const q = new URLSearchParams(location.search).get('pyodide'); if(q) return q.endsWith('/')? q : q+'/'; }catch(e){}
   return (window.PYODIDE_INDEX_URL || DEFAULT_INDEX);
 }
+// Dentro de claude.ai (artefacto) la política de seguridad solo permite descargar datos de la propia procedencia:
+// si junto a la app existe una carpeta pyodide/ (publicada con el artefacto) se usa esa copia; si no, el CDN.
+// La copia local se prepara con app/preparar_pyodide_artefacto.py: como el servicio de artefactos solo sirve ciertas
+// extensiones, los archivos binarios van renombrados a .wasm y la biblioteca estándar se indica con stdLibURL.
+async function resolvePyodide(){
+  const fixed = pyodideIndexURL(); if (fixed !== DEFAULT_INDEX) return {indexURL: fixed};
+  if (!/^https?:$/.test(location.protocol)) return {indexURL: DEFAULT_INDEX};
+  try { const local = new URL('pyodide/', location.href).href; const r = await fetch(local + 'pyodide-lock.json', {method:'HEAD', cache:'no-store'}); if (r.ok) return {indexURL: local, stdLibURL: local + 'python_stdlib.wasm', lockFileURL: local + 'pyodide-lock.json'}; } catch (e) {}
+  return {indexURL: DEFAULT_INDEX};
+}
 const PY_GLUE = `
 import json, sys
 sys.path.insert(0, '/home/pyodide')
@@ -2264,13 +2274,13 @@ def js_set_results(results_json):
 const ENGINE_SRC = `
 const Engine = {
   pyodide: null,
-  async init(indexURL, coreSrc, status){
+  async init(indexURL, coreSrc, status, pyOpts){
     status('Descargando Pyodide…');
     if (typeof loadPyodide === 'undefined') {
       if (typeof importScripts === 'function') importScripts(indexURL + 'pyodide.js');
       else await new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=indexURL+'pyodide.js'; s.onload=res; s.onerror=()=>rej(new Error('No se pudo cargar pyodide.js')); document.head.appendChild(s); });
     }
-    this.pyodide = await loadPyodide({ indexURL });
+    this.pyodide = await loadPyodide(Object.assign({ indexURL }, pyOpts || {}));
     status('Instalando pandas y scikit-learn…');
     await this.pyodide.loadPackage(['pandas', 'scikit-learn']);
     this.pyodide.FS.writeFile('/home/pyodide/modelo_el.py', coreSrc);
@@ -2294,7 +2304,7 @@ const WORKER_SRC = ENGINE_SRC + `
 self.onmessage = async (ev) => {
   const m = ev.data;
   try {
-    if (m.type === 'init') { await Engine.init(m.indexURL, m.coreSrc, (s)=>self.postMessage({type:'status', msg:s})); self.postMessage({type:'ready'}); }
+    if (m.type === 'init') { await Engine.init(m.indexURL, m.coreSrc, (s)=>self.postMessage({type:'status', msg:s}), m.pyOpts); self.postMessage({type:'ready'}); }
     else if (m.type === 'inspect') { self.postMessage({type:'inspected', id:m.id, result: Engine.inspect(m.tablesJson, m.namesJson)}); }
     else if (m.type === 'run') { const r = Engine.run(m.rolesJson, m.mappingsJson, m.configJson, (p,msg)=>self.postMessage({type:'progress', pct:p, msg})); self.postMessage({type:'done', id:m.id, result:r}); }
     else if (m.type === 'excel') { self.postMessage({type:'excel', id:m.id, h:m.h, result: Engine.excel(m.h)}); }
@@ -2308,17 +2318,18 @@ const engine = {
   onProgress: null,
   async start(){
     const coreSrc = document.getElementById('py-core').textContent;
-    const indexURL = pyodideIndexURL();
+    const py = await resolvePyodide(); const indexURL = py.indexURL; const pyOpts = {}; if (py.stdLibURL) { pyOpts.stdLibURL = py.stdLibURL; pyOpts.lockFileURL = py.lockFileURL; }
+    logConsole('Pyodide desde: ' + indexURL + (py.stdLibURL ? ' (copia publicada junto a la app)' : ' (CDN)'));
     setEngineStatus('wait', 'Cargando motor Python…');
     try {
-      await this.startWorker(indexURL, coreSrc);
+      await this.startWorker(indexURL, coreSrc, pyOpts);
     } catch (e) {
       console.warn('Worker no disponible, usando hilo principal:', e);
       logConsole('Worker no disponible (' + e.message + '); el motor correrá en el hilo principal (la interfaz puede congelarse durante el entrenamiento).');
-      await this.startMain(indexURL, coreSrc);
+      await this.startMain(indexURL, coreSrc, pyOpts);
     }
   },
-  startWorker(indexURL, coreSrc){
+  startWorker(indexURL, coreSrc, pyOpts){
     return new Promise((resolve, reject) => {
       let w;
       try { w = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], {type:'application/javascript'}))); } catch (e) { return reject(e); }
@@ -2332,12 +2343,12 @@ const engine = {
         if (m.type === 'error') { clearTimeout(timer); const p = this.pending[m.id]; if (p) { delete this.pending[m.id]; p.reject(new Error(m.message)); } else reject(new Error(m.message)); return; }
         const p = this.pending[m.id]; if (p) { delete this.pending[m.id]; p.resolve(m.result); }
       };
-      w.postMessage({type:'init', indexURL, coreSrc});
+      w.postMessage({type:'init', indexURL, coreSrc, pyOpts});
     });
   },
-  async startMain(indexURL, coreSrc){
+  async startMain(indexURL, coreSrc, pyOpts){
     const Engine = (new Function(ENGINE_SRC + ' return Engine;'))();
-    await Engine.init(indexURL, coreSrc, (s)=>setEngineStatus('wait', s));
+    await Engine.init(indexURL, coreSrc, (s)=>setEngineStatus('wait', s), pyOpts);
     this.main = Engine; this.ready = true; setEngineStatus('ok', 'Motor Python listo (hilo principal)');
   },
   call(type, payload){
@@ -2562,9 +2573,12 @@ async function train(){
    Gráficas (Chart.js) · paleta validada, marcas finas, tooltips
    ===================================================================== */
 const C = { s1:'#257de0', s2:'#f47230', s3:'#00b894', s4:'#f2a600', s5:'#ee7fac', s6:'#008a17', s7:'#6a4ce2', s8:'#ec4647', grid:'#e6eaf0', ref:'#9aa3b2', text:'#191919', text2:'#666666' };
-Chart.defaults.font.family = 'Inter, system-ui, sans-serif'; Chart.defaults.color = C.text2; Chart.defaults.borderColor = C.grid;
+// Librerías externas (SheetJS, Chart.js, JSZip): si la red bloquea cdnjs.cloudflare.com la app lo informa en vez de fallar en silencio
+const LIBS_OK = typeof XLSX !== 'undefined' && typeof Chart !== 'undefined' && typeof JSZip !== 'undefined';
+if (!LIBS_OK) { const faltan = [['XLSX','SheetJS (lectura/escritura de Excel)'],['Chart','Chart.js (gráficas)'],['JSZip','JSZip (ZIP de gráficas)']].filter(([g]) => typeof window[g] === 'undefined').map(x=>x[1]); document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="alert err"><b>No se pudieron cargar librerías desde cdnjs.cloudflare.com:</b> ${esc(faltan.join(', '))}. Revise la conexión a internet o el bloqueo de la red corporativa y recargue la página; sin ellas no es posible leer Excel ni dibujar gráficas.</div>`); }
+if (LIBS_OK) { Chart.defaults.font.family = 'Inter, system-ui, sans-serif'; Chart.defaults.color = C.text2; Chart.defaults.borderColor = C.grid; }
 function destroyChart(id){ if (state.charts[id]) { state.charts[id].destroy(); delete state.charts[id]; } }
-function mkChart(id, cfg){ destroyChart(id); const ctx = document.getElementById(id); if (!ctx) return null; cfg.options = Object.assign({responsive:true, maintainAspectRatio:false, animation:false}, cfg.options||{}); cfg.options.plugins = Object.assign({legend:{display:false}}, cfg.options.plugins||{}); const ch = new Chart(ctx, cfg); state.charts[id] = ch; return ch; }
+function mkChart(id, cfg){ destroyChart(id); const ctx = document.getElementById(id); if (!ctx || !LIBS_OK) return null; cfg.options = Object.assign({responsive:true, maintainAspectRatio:false, animation:false}, cfg.options||{}); cfg.options.plugins = Object.assign({legend:{display:false}}, cfg.options.plugins||{}); const ch = new Chart(ctx, cfg); state.charts[id] = ch; return ch; }
 function lineChart(id, series, xLab, yLab, extra={}){
   const ds = series.map((s,i) => ({label:s.label, data:s.points.map(p=>({x:p[0], y:p[1]})), borderColor:s.color||C.s1, backgroundColor:'transparent', borderWidth:s.dash?1.5:2, borderDash:s.dash?[5,4]:[], pointRadius:s.points.length<=15?4:0, pointHoverRadius:5, tension:0, parsing:false}));
   return mkChart(id, {type:'line', data:{datasets:ds}, options:{scales:{x:{type:'linear', min:0, max:extra.xmax ?? 1, title:{display:true, text:xLab}, grid:{color:C.grid}}, y:{min:0, max:extra.ymax ?? 1, title:{display:true, text:yLab}, grid:{color:C.grid}}}, plugins:{legend:{display:series.length>1, labels:{boxWidth:14, usePointStyle:true}}, tooltip:{mode:'nearest', intersect:false, callbacks:{label:(c)=>`${c.dataset.label}: x=${c.parsed.x.toFixed(3)}, y=${c.parsed.y.toFixed(3)}`}}}}});
@@ -2578,7 +2592,7 @@ function barChart(id, labels, values, color, opts={}){
 // Exportación PNG: se vuelve a dibujar la gráfica en un lienzo fuera de pantalla (1400×700, 2x) con título
 function chartTitle(id){ const btn = document.querySelector(`[data-png="${id}"]`); const h = btn && btn.closest('.charthead') ? btn.closest('.charthead').querySelector('h3') : null; return h ? h.textContent : id; }
 function exportChartPNG(id, subtitle){
-  const live = state.charts[id]; if (!live) return null;
+  const live = state.charts[id]; if (!live || !LIBS_OK) return null;
   const cfg = JSON.parse(JSON.stringify({type: live.config.type, data: live.config.data, options: live.config.options}));
   cfg.options.responsive = false; cfg.options.animation = false; cfg.options.devicePixelRatio = 2;
   cfg.options.plugins = cfg.options.plugins || {}; cfg.options.plugins.title = {display:true, text:[chartTitle(id), subtitle||''].filter(Boolean), color:C.text, font:{size:15, weight:'600'}, padding:{top:6, bottom:12}};
@@ -2591,7 +2605,7 @@ function exportChartPNG(id, subtitle){
 }
 // línea de referencia (prevalencia) para barras de deciles
 const refLinePlugin = { id:'refLine', afterDatasetsDraw(chart, args, opts){ if (!opts || opts.value == null) return; const {ctx, chartArea, scales} = chart; const y = scales.y.getPixelForValue(opts.value); ctx.save(); ctx.strokeStyle = C.ref; ctx.setLineDash([5,4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(chartArea.left, y); ctx.lineTo(chartArea.right, y); ctx.stroke(); ctx.fillStyle = C.text2; ctx.font = '11px Inter, sans-serif'; ctx.fillText(opts.label||'', chartArea.left+4, y-4); ctx.restore(); } };
-Chart.register(refLinePlugin);
+if (LIBS_OK) Chart.register(refLinePlugin);
 
 /* =====================================================================
    3 · Render de la pestaña Entrenamiento
@@ -2867,9 +2881,9 @@ async function saveCurrentRun(){
 }
 async function storeInterpretation(text){
   if (!state.run || !text) return; state.run.interpretacion = text;
-  try { const full = await localDB.get(state.run.id); if (full) { full.interpretacion = text; await localDB.put(full); } } catch (e) {}
-  try { const db = await getClaudeDb(); if (db) await db.doc('corridas/' + state.run.id).set(compactRun(state.run)); } catch (e) {}
-  if (srv.enabled()) { try { await srv.api('/api/resultados/' + encodeURIComponent(state.run.id) + '/interpretacion', {method: 'PUT', body: JSON.stringify({interpretacion: text})}); } catch (e) {} }
+  try { const full = await localDB.get(state.run.id); if (full) { full.interpretacion = text; await localDB.put(full); } } catch (e) { console.warn('interpretación: no se guardó en el navegador', e); }
+  try { const db = await getClaudeDb(); if (db) await db.doc('corridas/' + state.run.id).set(compactRun(state.run)); } catch (e) { console.warn('interpretación: no se guardó en la nube de Claude', e); }
+  if (srv.enabled()) { try { await srv.api('/api/resultados/' + encodeURIComponent(state.run.id) + '/interpretacion', {method: 'PUT', body: JSON.stringify({interpretacion: text})}); } catch (e) { console.warn('interpretación: no se guardó en el servidor', e); } }
 }
 
 // --- Listado combinado (navegador + nube de Claude + servidor) ---
@@ -2911,8 +2925,17 @@ function renderRunSummary(run){
   if (run.interpretacion) html += `<h4 style="margin-top:10px">Interpretación guardada</h4><div class="interp">${esc(run.interpretacion)}</div>`;
   d.innerHTML = html + '</div>'; $('#histDetailClose').addEventListener('click', () => { d.innerHTML = ''; });
 }
+function confirmInline(container, message){
+  return new Promise(resolve => {
+    const box = document.createElement('div'); box.className = 'alert warn';
+    box.innerHTML = `<div style="margin-bottom:8px">${esc(message)}</div><div class="toolbar" style="margin:0"><button class="btn small" data-yes>Sí, eliminar</button><button class="btn ghost small" data-no>Cancelar</button></div>`;
+    $(container).prepend(box);
+    box.querySelector('[data-yes]').addEventListener('click', () => { box.remove(); resolve(true); });
+    box.querySelector('[data-no]').addEventListener('click', () => { box.remove(); resolve(false); });
+  });
+}
 async function deleteRun(run){
-  if (!confirm(`¿Eliminar la corrida de ${run.empresa} del ${fmtDate(run.fecha)}? Se borrará de todos los lugares donde está guardada.`)) return;
+  if (!(await confirmInline('#histAlerts', `¿Eliminar la corrida de ${run.empresa} del ${fmtDate(run.fecha)}? Se borrará de todos los lugares donde está guardada.`))) return;
   const errs = [];
   try { await localDB.del(run.id); } catch (e) { errs.push('navegador: ' + e.message); }
   if (run.origenes.includes('nube de Claude')) { try { const db = await getClaudeDb(); if (db) await db.doc('corridas/' + run.id).delete(); } catch (e) { errs.push('nube de Claude: ' + (e && e.message ? e.message : e)); } }
@@ -2937,7 +2960,7 @@ async function importRunFile(file){
 }
 
 // --- Render de la pestaña ---
-let histCache = {runs: [], problems: []};
+var histCache = {runs: [], problems: []};
 async function refreshHistory(){
   $('#histStatus').textContent = 'Cargando…';
   try { histCache = await listRuns(); } catch (e) { histCache = {runs: [], problems: [String(e.message || e)]}; }

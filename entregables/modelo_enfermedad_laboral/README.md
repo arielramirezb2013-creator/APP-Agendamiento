@@ -13,7 +13,8 @@ modelo_enfermedad_laboral/
 ├── app/
 │   ├── app_modelo_enfermedad_laboral.html   ← LA APP (archivo único, abrir en Chrome/Edge/Firefox)
 │   ├── template_app.html                    ← plantilla HTML/JS
-│   └── build_app.py                         ← incrusta core/modelo_el.py en la plantilla
+│   ├── build_app.py                         ← incrusta core/modelo_el.py en la plantilla
+│   └── preparar_pyodide_artefacto.py        ← carpeta pyodide/ para publicar la app como artefacto de claude.ai
 ├── core/modelo_el.py                        ← motor: detección de columnas, cohortes, features, modelos, tablas
 ├── cli/run_pipeline.py                      ← misma lógica por consola: Excel + PNG + JSON
 ├── datos_sinteticos/
@@ -37,6 +38,9 @@ modelo_enfermedad_laboral/
   en el servidor); la interpretación se guarda con la corrida.
 - Paquete desplegable: `python empaquetar.py` genera el ZIP; `docs/DESPLIEGUE.md` explica GitHub Pages, Render/Railway/Azure,
   Docker, Claude Code y la protección de datos.
+- Dentro de claude.ai (artefacto) Python corre con una copia de Pyodide publicada junto a la app (`app/preparar_pyodide_artefacto.py`),
+  porque la política de seguridad del artefacto no permite usar el CDN; fuera de claude.ai se usa el CDN. Si la red bloquea el CDN,
+  la app lo informa en pantalla.
 
 ## 1. Uso de la app
 

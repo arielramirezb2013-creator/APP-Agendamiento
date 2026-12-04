@@ -81,10 +81,24 @@ Hay tres vías, de la más simple a la más completa:
 
 **a) Artefacto en claude.ai (recomendado para la lectura ejecutiva).** La app ya está publicada como artefacto privado del
 propietario en claude.ai (enlace entregado en la conversación). Abierta allí, el botón *Interpretar resultados con Claude*
-genera la lectura ejecutiva sin configurar nada, y el resumen de cada corrida se guarda en la nube de Claude
-(nivel 2), visible para quienes tengan acceso al artefacto. Para actualizar el artefacto tras cambiar el código, pida en una
-conversación con Claude (Claude Code o claude.ai con el repositorio conectado): “reconstruye `app/build_app.py` y vuelve a
-publicar el artefacto con el nuevo `app_modelo_enfermedad_laboral.html`”.
+genera la lectura ejecutiva sin configurar nada (la primera vez claude.ai pide autorizar “Allow use of Claude”), y el
+resumen de cada corrida se guarda en la nube de Claude (nivel 2), visible para quienes tengan acceso al artefacto.
+
+Detalle técnico importante: dentro de claude.ai la política de seguridad del artefacto no permite descargar Pyodide ni los
+paquetes de Python desde el CDN, y el servicio de artefactos solo sirve archivos con ciertas extensiones. Por eso el
+artefacto lleva publicada, junto a `index.html`, una carpeta `pyodide/` (≈49 MB: intérprete, biblioteca estándar, pandas,
+scikit-learn y dependencias, con los binarios renombrados a `.wasm`). La app la detecta sola y la usa; fuera de claude.ai
+(GitHub Pages, su equipo) sigue usando el CDN. Esa carpeta se genera con:
+
+```bash
+python app/preparar_pyodide_artefacto.py --descargar --destino /tmp/artefacto/pyodide
+cp app/app_modelo_enfermedad_laboral.html /tmp/artefacto/index.html
+```
+
+Para actualizar el artefacto tras cambiar el código, pida en una conversación con Claude (Claude Code o claude.ai con el
+repositorio conectado): “reconstruye `app/build_app.py` y vuelve a publicar el artefacto con el nuevo
+`app_modelo_enfermedad_laboral.html` como `index.html`” (la carpeta `pyodide/` ya publicada se conserva; solo hay que
+volver a enviarla si cambia la versión de Pyodide).
 
 **b) Copiar resumen para Claude.** Fuera de claude.ai, el botón *Copiar resumen para Claude* copia al portapapeles el
 resumen JSON con las instrucciones de interpretación; péguelo en cualquier conversación con Claude.
@@ -165,6 +179,9 @@ corridas de todo el equipo.
 
 - Abra `index.html` (o `app/app_modelo_enfermedad_laboral.html`) directamente en Chrome/Edge/Firefox. La primera vez necesita
   internet para descargar Pyodide, pandas y scikit-learn (~1 minuto); el navegador los deja en caché.
+- Si la red de la empresa bloquea `cdnjs.cloudflare.com` o `cdn.jsdelivr.net`, la app lo avisa en pantalla. Alternativas:
+  pedir a TI que permita esos dos dominios, o servir la app desde el servidor propio (sección 5) publicando junto a ella una
+  carpeta `pyodide/` generada con `app/preparar_pyodide_artefacto.py` (la app la usa automáticamente si existe).
 - Bases muy grandes (cientos de miles de incapacidades): use la consola, que no tiene límite de memoria del navegador:
 
   ```bash
