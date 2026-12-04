@@ -1,0 +1,15 @@
+# Uso: desde la carpeta del paquete → docker compose -f servidor/docker-compose.yml up -d --build
+services:
+  modelo-el:
+    build:
+      context: ..
+      dockerfile: servidor/Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - datos_modelo_el:/data
+    restart: unless-stopped
+volumes:
+  datos_modelo_el:

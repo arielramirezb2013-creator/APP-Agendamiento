@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+servidor/.env
+servidor/datos/
+# Salidas locales
+salida/
+*.zip
+# SO / editores
+.DS_Store
+Thumbs.db

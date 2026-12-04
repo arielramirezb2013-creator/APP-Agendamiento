@@ -117,6 +117,7 @@ footer{padding:14px 22px;color:var(--text-muted);font-size:12px;text-align:cente
   <button data-view="entren" id="tabEntren" disabled>3 · Entrenamiento</button>
   <button data-view="result" id="tabResult" disabled>4 · Resultados</button>
   <button data-view="descargas" id="tabDesc" disabled>5 · Descargas e interpretación</button>
+  <button data-view="historial" id="tabHist">Empresas e historial</button>
 </nav>
 <main>
 
@@ -131,7 +132,7 @@ footer{padding:14px 22px;color:var(--text-muted);font-size:12px;text-align:cente
         <li><b>Ausentismo alto</b> por incapacidad (días en el horizonte por encima del umbral).</li>
         <li><b>Incapacidad por grupo de patología</b> (osteomuscular, salud mental, respiratorio, etc.).</li>
       </ul>
-      <p>Luego agrega el riesgo por <b>cargo</b>, <b>planta/sede</b>, <b>área</b> y <b>patología</b>, y entrega gráficas de entrenamiento, tablas de resultados y un Excel por horizonte.</p>
+      <p>Luego agrega el riesgo por <b>cargo</b>, <b>planta/sede</b>, <b>área</b> y <b>patología</b>, y entrega gráficas de entrenamiento, tablas de resultados y un Excel por horizonte. Cada corrida se <b>guarda por empresa</b> en la pestaña <a href="#" data-goto="historial">Empresas e historial</a> (en este navegador, en la nube de Claude cuando se abre como artefacto y, si lo configura, en su propio servidor).</p>
       <div class="schema">
         <div class="box"><b>Pasado (≤ t0)</b><br>Variables: demografía, antigüedad, incapacidades 12/24/36 m, PVE (sintomático/caso), accidentes, tasas históricas del cargo y la planta.</div>
         <div class="t0">t0<br>fecha de corte</div>
@@ -196,6 +197,10 @@ footer{padding:14px 22px;color:var(--text-muted);font-size:12px;text-align:cente
   <div class="grid c2">
     <div class="card">
       <h2>2 · Configuración del entrenamiento</h2>
+      <div class="grid c2" style="gap:10px;margin-bottom:10px">
+        <label class="f">Empresa <input type="text" id="cfgEmpresa" list="empresasList" placeholder="Nombre de la empresa (p. ej. Postobón S.A.)" maxlength="120"><datalist id="empresasList"></datalist><span class="small muted">Los resultados se guardan por empresa en “Empresas e historial”.</span></label>
+        <label class="f">Notas de la corrida (opcional) <input type="text" id="cfgNotas" placeholder="p. ej. bases con corte a diciembre 2025, planta Yumbo" maxlength="200"></label>
+      </div>
       <div class="grid c2" style="gap:10px">
         <label class="f">Horizontes (meses)
           <div style="display:flex;gap:12px;margin-top:4px">
@@ -328,8 +333,46 @@ footer{padding:14px 22px;color:var(--text-muted);font-size:12px;text-align:cente
     </div>
   </div>
 </section>
+<!-- ============================== HISTORIAL ============================== -->
+<section class="view" id="view-historial">
+  <div class="card">
+    <div class="toolbar" style="justify-content:space-between">
+      <div>
+        <h2 style="margin-bottom:2px">Empresas e historial de corridas</h2>
+        <p class="small muted" style="margin:0">Cada entrenamiento se guarda automáticamente con el nombre de la empresa: <b>en este navegador</b> (siempre), <b>en la nube de Claude</b> cuando la app se abre como artefacto en claude.ai y <b>en su servidor propio</b> si lo configura abajo. Puede reabrir una corrida para ver resultados y descargar los Excel sin volver a entrenar.</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">Empresa <select id="histEmpresa"><option value="">Todas las empresas</option></select></label>
+      <button class="btn ghost small" id="histRefresh">Actualizar</button>
+      <button class="btn secondary small" id="histImportBtn">Importar corrida (JSON)</button>
+      <input type="file" id="histImport" accept=".json,application/json" class="sr">
+      <span class="small muted" id="histStatus"></span>
+    </div>
+    <div id="histKpis" class="grid c4" style="margin:8px 0"></div>
+    <div class="tablewrap" id="histWrap"><p class="small muted" style="padding:10px">Cargando historial…</p></div>
+    <div id="histAlerts"></div>
+    <div id="histDetail"></div>
+  </div>
+  <div class="grid c2">
+    <div class="card">
+      <div class="charthead"><h3>Casos esperados de enfermedad laboral por corrida</h3><button class="btn ghost small" data-png="chHistorial">PNG</button></div>
+      <div class="chartbox"><canvas id="chHistorial"></canvas></div>
+      <p class="small muted" id="chHistNote">Seleccione una empresa con dos o más corridas para ver la evolución.</p>
+    </div>
+    <div class="card">
+      <h2>Servidor propio (opcional)</h2>
+      <p class="small muted">Si despliega la carpeta <code>servidor/</code> del paquete (FastAPI + SQLite), la app guarda y lee allí las corridas de todas las personas que la usen y puede pedir la interpretación a Claude a través del servidor. La clave de la API de Claude vive solo en el servidor, nunca en el navegador.</p>
+      <label class="f">URL del servidor <input type="text" id="srvUrl" placeholder="https://modelo-el.onrender.com" autocomplete="off"></label>
+      <label class="f" style="margin-top:8px">Token de acceso (si el servidor lo exige) <input type="password" id="srvToken" placeholder="API_TOKEN" autocomplete="off"></label>
+      <div class="toolbar"><button class="btn secondary small" id="srvSave">Guardar</button><button class="btn ghost small" id="srvTest">Probar conexión</button><button class="btn ghost small" id="srvClear">Quitar</button><span class="small" id="srvStatus"></span></div>
+      <h4 style="margin-top:14px">Dónde se guardan las corridas</h4>
+      <div id="storeStatus" class="small"></div>
+    </div>
+  </div>
+</section>
 </main>
-<footer>Motor: pandas + scikit-learn (Pyodide) · Modelos: Random Forest balanceado (EL y ausentismo) y Gradient Boosting (patologías) con calibración isotónica/Platt · Los archivos se procesan localmente en su navegador.</footer>
+<footer>Motor: pandas + scikit-learn (Pyodide) · Modelos: Random Forest balanceado (EL y ausentismo) y Gradient Boosting (patologías) con calibración isotónica/Platt · Los archivos se procesan localmente en su navegador · Resultados guardados por empresa (navegador, nube de Claude o servidor propio).</footer>
 
 <!-- ======= Núcleo Python (inyectado por build_app.py) ======= -->
 <script type="text/plain" id="py-core">__PY_CORE__</script>
@@ -363,6 +406,10 @@ def js_run(roles_json, mappings_json, config_json, cb):
     return M.results_to_json(RESULTS)
 def js_excel(h):
     return json.dumps(M.excel_tables_for_horizon(RESULTS, int(h)), default=M._json_default, ensure_ascii=False)
+def js_set_results(results_json):
+    global RESULTS
+    RESULTS = json.loads(results_json)
+    return 'ok'
 `;
 
 // Código del motor (se ejecuta igual dentro del worker o en el hilo principal)
@@ -391,7 +438,8 @@ const Engine = {
     const f = this.pyodide.globals.get('js_run');
     const r = f(rolesJson, mappingsJson, configJson, cb); f.destroy && f.destroy(); return r;
   },
-  excel(h){ const f = this.pyodide.globals.get('js_excel'); const r = f(h); f.destroy && f.destroy(); return r; }
+  excel(h){ const f = this.pyodide.globals.get('js_excel'); const r = f(h); f.destroy && f.destroy(); return r; },
+  setResults(resultsJson){ const f = this.pyodide.globals.get('js_set_results'); const r = f(resultsJson); f.destroy && f.destroy(); return r; }
 };
 `;
 const WORKER_SRC = ENGINE_SRC + `
@@ -402,6 +450,7 @@ self.onmessage = async (ev) => {
     else if (m.type === 'inspect') { self.postMessage({type:'inspected', id:m.id, result: Engine.inspect(m.tablesJson, m.namesJson)}); }
     else if (m.type === 'run') { const r = Engine.run(m.rolesJson, m.mappingsJson, m.configJson, (p,msg)=>self.postMessage({type:'progress', pct:p, msg})); self.postMessage({type:'done', id:m.id, result:r}); }
     else if (m.type === 'excel') { self.postMessage({type:'excel', id:m.id, h:m.h, result: Engine.excel(m.h)}); }
+    else if (m.type === 'setResults') { self.postMessage({type:'setResults', id:m.id, result: Engine.setResults(m.resultsJson)}); }
   } catch (e) { self.postMessage({type:'error', id:m.id, message: (e && e.message) ? e.message : String(e)}); }
 };
 `;
@@ -453,6 +502,7 @@ const engine = {
           if (type === 'inspect') resolve(this.main.inspect(payload.tablesJson, payload.namesJson));
           else if (type === 'run') resolve(this.main.run(payload.rolesJson, payload.mappingsJson, payload.configJson, (p,m)=>this.onProgress && this.onProgress(p,m)));
           else if (type === 'excel') resolve(this.main.excel(payload.h));
+          else if (type === 'setResults') resolve(this.main.setResults(payload.resultsJson));
         } catch (e) { reject(e); }
       }, 30);
     });
@@ -480,7 +530,9 @@ function showView(v){
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   document.querySelectorAll('section.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
   window.scrollTo({top:0});
+  if (v === 'historial') refreshHistory();
 }
+document.querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); showView(a.dataset.goto); }));
 
 /* =====================================================================
    1 · Carga de archivos (SheetJS → filas JSON)
@@ -653,6 +705,7 @@ async function train(){
     state.hz = trainedHz.find(h => (res.horizontes[h].modelos.el||{}).estado === 'entrenado') ?? trainedHz[0];
     ['#tabEntren','#tabResult','#tabDesc'].forEach(s => $(s).disabled = false);
     renderAll(); showView('entren');
+    saveCurrentRun().then(st => { const txt = describeSaveStatus(st); logConsole('Guardado: ' + txt); alertBox('#trainAlerts', st.local === 'ok' || st.servidor === 'ok' || st.claude === 'ok' ? 'info' : 'warn', '<b>Corrida guardada</b> para <b>' + esc(state.run ? state.run.empresa : '') + '</b> · ' + esc(txt) + ' · <a href="#" data-goto="historial">ver historial</a>'); document.querySelectorAll('#trainAlerts [data-goto]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); showView('historial'); })); }).catch(e => logConsole('No se pudo guardar la corrida: ' + e.message));
   } catch (e) { alertBox('#trainAlerts', 'err', '<b>Error durante el entrenamiento:</b> ' + esc(e.message)); logConsole('ERROR: ' + e.message); }
   $('#trainBtn').disabled = false; $('#trainBtn').textContent = 'Entrenar modelos';
 }
@@ -838,7 +891,9 @@ async function downloadExcel(h, btn){
 }
 $('#dlJson').addEventListener('click', async () => { await saveFile(new Blob([JSON.stringify(state.results)], {type:'application/json'}), 'resultados_modelo_el.json'); });
 const TARGET_LABEL = {el:'Enfermedad laboral', aus:'Ausentismo alto'};
-document.querySelectorAll('[data-png]').forEach(b => b.addEventListener('click', async () => { const id = b.dataset.png; const isTrain = ['chRoc','chPr','chDec','chCal','chHist','chImp'].includes(id); const url = exportChartPNG(id, `${isTrain ? TARGET_LABEL[state.target] + ' · ' : ''}horizonte ${state.hz} meses`); if (!url) return; const blob = await (await fetch(url)).blob(); await saveFile(blob, `${id.replace('ch','').toLowerCase()}_${state.hz}m${isTrain ? '_' + state.target : ''}.png`); }));
+document.querySelectorAll('[data-png]').forEach(b => b.addEventListener('click', async () => { const id = b.dataset.png;
+  if (id === 'chHistorial') { const url = exportChartPNG(id, $('#chHistNote').textContent); if (!url) return; const blob = await (await fetch(url)).blob(); await saveFile(blob, 'historial_casos_el.png'); return; }
+  const isTrain = ['chRoc','chPr','chDec','chCal','chHist','chImp'].includes(id); const url = exportChartPNG(id, `${isTrain ? TARGET_LABEL[state.target] + ' · ' : ''}horizonte ${state.hz} meses`); if (!url) return; const blob = await (await fetch(url)).blob(); await saveFile(blob, `${id.replace('ch','').toLowerCase()}_${state.hz}m${isTrain ? '_' + state.target : ''}.png`); }));
 $('#dlAllPng').addEventListener('click', async () => {
   const btn = $('#dlAllPng'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'Generando gráficas…';
   try {
@@ -884,14 +939,209 @@ $('#interpBtn').addEventListener('click', async () => {
   const out = $('#interpOut'); const btn = $('#interpBtn');
   let sample = null;
   try { if (window.claude && typeof window.claude.use === 'function') sample = await Promise.race([window.claude.use('sample'), new Promise(r => setTimeout(()=>r(null), 12000))]); } catch (e) { sample = null; }
-  if (!sample) { out.textContent = 'La interpretación automática solo está disponible cuando esta app se abre dentro de Claude (claude.ai). Use “Copiar resumen para Claude” y péguelo en una conversación con Claude para obtener la lectura ejecutiva.'; return; }
+  const SIN_IA = 'La interpretación automática está disponible cuando esta app se abre dentro de Claude (claude.ai) o cuando se configura un servidor propio con clave de la API de Claude (pestaña “Empresas e historial”). Mientras tanto, use “Copiar resumen para Claude” y péguelo en una conversación con Claude para obtener la lectura ejecutiva.';
+  if (!sample) {
+    if (!srv.enabled()) { out.textContent = SIN_IA; return; }
+    btn.disabled = true; out.textContent = 'Consultando a Claude a través del servidor…';
+    try { const r = await srv.api('/api/interpretar', {method:'POST', body: JSON.stringify({resumen: buildSummary(), empresa: state.run ? state.run.empresa : ($('#cfgEmpresa').value || '')})}); out.textContent = r.texto || JSON.stringify(r); storeInterpretation(out.textContent); }
+    catch (e) { out.textContent = 'El servidor no pudo obtener la interpretación (' + (e.message || e) + ').\n\n' + SIN_IA; }
+    btn.disabled = false; return;
+  }
   btn.disabled = true; out.textContent = 'Pensando…';
   try {
     const res = await sample(INTERP_PROMPT + JSON.stringify(buildSummary()), {modelTier:'complex', onText: ({text}) => { out.textContent = text; }});
     out.textContent = res.text + (res.truncated ? '\n\n[respuesta truncada]' : '');
+    storeInterpretation(res.text);
   } catch (e) { out.textContent = e && e.code === 'not_granted' ? 'No se concedió permiso para consultar a Claude.' : 'No fue posible obtener la interpretación' + (e && e.message ? ': ' + e.message : '.'); }
   btn.disabled = false;
 });
+
+/* =====================================================================
+   Empresas e historial · persistencia: IndexedDB (navegador) · db de Claude (artefacto) · servidor opcional
+   ===================================================================== */
+const APP_VERSION = '1.1.0';
+const slugify = (v) => (String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'sin-empresa').slice(0, 60);
+const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? String(iso || '') : d.toLocaleString('es-CO', {year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}); };
+const compactRun = (rec) => { const o = Object.assign({}, rec); delete o.resultados; return o; };
+
+// --- 1) IndexedDB: guarda la corrida completa (incluye predicciones) en este navegador
+const localDB = {
+  db: null,
+  open(){ return new Promise((res, rej) => { if (this.db) return res(this.db); if (!('indexedDB' in window)) return rej(new Error('IndexedDB no disponible en este navegador')); const req = indexedDB.open('modelo_enfermedad_laboral', 1); req.onupgradeneeded = () => { const d = req.result; if (!d.objectStoreNames.contains('corridas')) { const st = d.createObjectStore('corridas', {keyPath:'id'}); st.createIndex('empresa_slug', 'empresa_slug', {unique:false}); } }; req.onsuccess = () => { this.db = req.result; res(this.db); }; req.onerror = () => rej(req.error || new Error('No se pudo abrir IndexedDB')); req.onblocked = () => rej(new Error('IndexedDB bloqueada')); }); },
+  async tx(mode, fn){ const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('corridas', mode); const r = fn(t.objectStore('corridas')); t.oncomplete = () => res(r ? r.result : undefined); t.onerror = () => rej(t.error || new Error('Error en IndexedDB')); t.onabort = () => rej(t.error || new Error('Transacción cancelada')); }); },
+  put(rec){ return this.tx('readwrite', st => st.put(rec)); },
+  get(id){ return this.tx('readonly', st => st.get(id)); },
+  del(id){ return this.tx('readwrite', st => st.delete(id)); },
+  all(){ return this.tx('readonly', st => st.getAll()); },
+};
+
+// --- 2) db de Claude (solo cuando la app se abre como artefacto en claude.ai): guarda el resumen compacto
+let claudeDb; // undefined = sin resolver · null = no disponible
+async function getClaudeDb(){
+  if (claudeDb !== undefined) return claudeDb;
+  try { if (window.claude && typeof window.claude.use === 'function') claudeDb = await Promise.race([window.claude.use('db'), new Promise(r => setTimeout(() => r(null), 12000))]); else claudeDb = null; } catch (e) { claudeDb = null; }
+  return claudeDb || null;
+}
+const snapData = (s) => (s && typeof s.data === 'function') ? s.data() : s;
+async function claudeList(db){
+  let q = db.collection('corridas'); try { if (q.orderBy) q = q.orderBy('fecha', 'desc'); if (q.limit) q = q.limit(300); } catch (e) {}
+  const snap = await q.get(); const docs = snap && Array.isArray(snap.docs) ? snap.docs : (Array.isArray(snap) ? snap : []);
+  return docs.map(snapData).filter(r => r && r.id);
+}
+
+// --- 3) Servidor propio (opcional): FastAPI de la carpeta servidor/
+const srv = {
+  cfg(){ try { return JSON.parse(localStorage.getItem('modelo_el_servidor') || '{}'); } catch (e) { return {}; } },
+  save(url, token){ url = String(url || '').trim().replace(/\/+$/, ''); if (!url) localStorage.removeItem('modelo_el_servidor'); else localStorage.setItem('modelo_el_servidor', JSON.stringify({url, token: String(token || '').trim()})); },
+  enabled(){ return !!this.cfg().url; },
+  async api(path, opts){ const c = this.cfg(); if (!c.url) throw new Error('Servidor no configurado'); const headers = Object.assign({'Content-Type': 'application/json'}, c.token ? {'Authorization': 'Bearer ' + c.token} : {}); const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), (opts && opts.timeout) || 120000); let r; try { r = await fetch(c.url + path, Object.assign({headers, signal: ctl.signal}, opts || {})); } catch (e) { clearTimeout(timer); throw new Error(e.name === 'AbortError' ? 'tiempo de espera agotado' : 'no se pudo conectar con el servidor (' + (e.message || e) + ')'); } clearTimeout(timer); if (!r.ok) { let msg = r.status + ' ' + r.statusText; try { const j = await r.json(); if (j && j.detail) msg += ' · ' + (typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail)); } catch (e) {} throw new Error(msg); } return r.status === 204 ? null : r.json(); },
+};
+
+// --- Registro de corrida ---
+function buildRecord(){
+  const R = state.results; const empresa = ($('#cfgEmpresa').value || '').trim() || 'Sin empresa'; const resumen = buildSummary();
+  const kpis = {}; for (const h of Object.keys(R.horizontes)) { const H = resumen.horizontes[h] || {}; kpis[h] = {casos_el: H.casos_el_esperados, aus_alto: H.ausentismo_alto_esperado, auc_el: (H.enfermedad_laboral || {}).roc_auc, auc_aus: (H.ausentismo || {}).roc_auc, modo_el: (H.enfermedad_laboral || {}).modo, estado_el: (H.enfermedad_laboral || {}).estado}; }
+  const now = new Date(); const id = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z') + '_' + Math.random().toString(36).slice(2, 7);
+  return {id, version_registro: 1, app_version: APP_VERSION, motor_version: R.version, empresa, empresa_slug: slugify(empresa), notas: ($('#cfgNotas').value || '').trim(), fecha: now.toISOString(), fecha_corte: R.fecha_corte, ventana_datos: R.ventana_datos, horizontes: Object.keys(R.horizontes).map(Number).sort((a, b) => a - b), poblacion: R.poblacion_prediccion, fuentes: R.fuentes, config: R.config, roles_usados: R.roles_usados, kpis, resumen, interpretacion: null, resultados: R};
+}
+async function saveRun(rec){
+  const st = {local: null, claude: null, servidor: null};
+  try { await localDB.put(rec); st.local = 'ok'; } catch (e) { st.local = 'error: ' + (e.message || e); }
+  const db = await getClaudeDb();
+  if (db) { try { await db.doc('corridas/' + rec.id).set(compactRun(rec)); st.claude = 'ok'; } catch (e) { st.claude = 'error: ' + (e && e.message ? e.message : e); } }
+  if (srv.enabled()) { try { await srv.api('/api/empresas/' + encodeURIComponent(rec.empresa_slug) + '/resultados', {method: 'POST', body: JSON.stringify(rec)}); st.servidor = 'ok'; } catch (e) { st.servidor = 'error: ' + (e.message || e); } }
+  return st;
+}
+function describeSaveStatus(st){ const p = []; p.push('navegador ' + (st.local === 'ok' ? '✓' : '✗ ' + (st.local || ''))); if (st.claude !== null) p.push('nube de Claude ' + (st.claude === 'ok' ? '✓' : '✗ ' + st.claude)); if (st.servidor !== null) p.push('servidor ' + (st.servidor === 'ok' ? '✓' : '✗ ' + st.servidor)); return p.join(' · '); }
+async function saveCurrentRun(){
+  const rec = buildRecord(); state.run = rec; localStorage.setItem('modelo_el_ultima_empresa', rec.empresa);
+  const st = await saveRun(rec); state.runSave = st; return st;
+}
+async function storeInterpretation(text){
+  if (!state.run || !text) return; state.run.interpretacion = text;
+  try { const full = await localDB.get(state.run.id); if (full) { full.interpretacion = text; await localDB.put(full); } } catch (e) {}
+  try { const db = await getClaudeDb(); if (db) await db.doc('corridas/' + state.run.id).set(compactRun(state.run)); } catch (e) {}
+  if (srv.enabled()) { try { await srv.api('/api/resultados/' + encodeURIComponent(state.run.id) + '/interpretacion', {method: 'PUT', body: JSON.stringify({interpretacion: text})}); } catch (e) {} }
+}
+
+// --- Listado combinado (navegador + nube de Claude + servidor) ---
+async function listRuns(){
+  const map = new Map(); const problems = [];
+  const add = (r, origen) => { if (!r || !r.id) return; const cur = map.get(r.id) || Object.assign({}, compactRun(r), {origenes: [], completo_local: false}); cur.origenes.push(origen); if (origen === 'navegador' && r.resultados) cur.completo_local = true; for (const k of ['empresa', 'notas', 'kpis', 'resumen', 'interpretacion', 'fecha_corte', 'poblacion', 'horizontes']) if (cur[k] == null && r[k] != null) cur[k] = r[k]; map.set(r.id, cur); };
+  try { (await localDB.all()).forEach(r => add(r, 'navegador')); } catch (e) { problems.push('navegador: ' + (e.message || e)); }
+  const db = await getClaudeDb(); if (db) { try { (await claudeList(db)).forEach(r => add(r, 'nube de Claude')); } catch (e) { problems.push('nube de Claude: ' + (e && e.message ? e.message : e)); } }
+  if (srv.enabled()) { try { const rows = await srv.api('/api/resultados?limit=500', {timeout: 20000}); (rows || []).forEach(r => add(r, 'servidor')); } catch (e) { problems.push('servidor: ' + (e.message || e)); } }
+  const runs = Array.from(map.values()).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  return {runs, problems};
+}
+async function loadFullRun(run){
+  if (run.resultados) return run;
+  try { const full = await localDB.get(run.id); if (full && full.resultados) return full; } catch (e) {}
+  if (srv.enabled() && run.origenes && run.origenes.includes('servidor')) { try { const full = await srv.api('/api/resultados/' + encodeURIComponent(run.id)); if (full && full.resultados) return full; } catch (e) {} }
+  return null;
+}
+async function openRun(run){
+  $('#histAlerts').innerHTML = ''; $('#histStatus').textContent = 'Abriendo corrida…';
+  const full = await loadFullRun(run);
+  if (!full) { $('#histStatus').textContent = ''; renderRunSummary(run); alertBox('#histAlerts', 'info', 'Esta corrida solo tiene el <b>resumen</b> (fue entrenada en otro navegador y guardada en la nube de Claude). Abajo se muestran sus indicadores; los resultados completos y los Excel están en el equipo donde se entrenó o en el servidor propio, si se configuró.'); return; }
+  state.results = full.resultados; state.excelCache = {}; state.run = full; state.runSave = null;
+  const hzs = Object.keys(full.resultados.horizontes).map(Number).sort((a, b) => a - b); state.hz = hzs.find(h => ((full.resultados.horizontes[h].modelos || {}).el || {}).estado === 'entrenado') ?? hzs[0];
+  $('#cfgEmpresa').value = full.empresa || ''; $('#cfgNotas').value = full.notas || '';
+  if (engine.ready) { try { await engine.call('setResults', {resultsJson: JSON.stringify(full.resultados)}); } catch (e) { alertBox('#histAlerts', 'warn', 'No se pudieron cargar los resultados en el motor Python; la descarga de Excel podría no estar disponible: ' + esc(e.message)); } }
+  else alertBox('#histAlerts', 'warn', 'El motor Python aún no está listo; podrá descargar los Excel cuando termine de cargar (vuelva a abrir la corrida).');
+  ['#tabEntren', '#tabResult', '#tabDesc'].forEach(s => $(s).disabled = false);
+  renderAll(); if (full.interpretacion) $('#interpOut').textContent = full.interpretacion; else $('#interpOut').textContent = 'Aún no hay interpretación.';
+  $('#histStatus').textContent = ''; showView('result');
+}
+function renderRunSummary(run){
+  const d = $('#histDetail'); const res = run.resumen || {}; const H = res.horizontes || {}; const hs = Object.keys(H).sort((a, b) => a - b);
+  let html = `<div class="card" style="margin-top:10px"><div class="toolbar" style="justify-content:space-between"><h3 style="margin:0">Resumen · ${esc(run.empresa)} · ${esc(fmtDate(run.fecha))}</h3><button class="btn ghost small" id="histDetailClose">Cerrar</button></div>`;
+  html += `<p class="small muted">Fecha de corte ${esc(run.fecha_corte || '')} · ${fmt(run.poblacion, 0)} trabajadores · horizontes ${(run.horizontes || []).join(', ')} meses${run.notas ? ' · ' + esc(run.notas) : ''}</p>`;
+  html += '<div class="tablewrap" style="max-height:300px"><table class="t"><thead><tr><th>Horizonte</th><th class="num">Casos EL esperados</th><th class="num">AUC EL</th><th>Modo</th><th class="num">Ausentismo alto esperado</th><th class="num">AUC ausentismo</th><th>Cargo con más riesgo EL</th><th>Planta con más riesgo EL</th><th>Patología EL principal</th></tr></thead><tbody>';
+  for (const h of hs) { const x = H[h]; const top = (arr, k) => (arr && arr.length) ? esc(arr[0][k]) + ' (' + fmt(arr[0].casos_esperados ?? arr[0].casos_el_esperados, 1) + ')' : '—'; html += `<tr><td>${h} m</td><td class="num">${fmt(x.casos_el_esperados, 1)}</td><td class="num">${fmt((x.enfermedad_laboral || {}).roc_auc, 3)}</td><td>${esc((x.enfermedad_laboral || {}).modo || '')}</td><td class="num">${fmt(x.ausentismo_alto_esperado, 1)}</td><td class="num">${fmt((x.ausentismo || {}).roc_auc, 3)}</td><td>${top(x.el_por_cargo, 'cargo')}</td><td>${top(x.el_por_planta, 'planta')}</td><td>${top((x.el_patologias || []).slice().sort((a, b) => b.casos_el_esperados - a.casos_el_esperados), 'grupo_patologico')}</td></tr>`; }
+  html += '</tbody></table></div>';
+  if (run.interpretacion) html += `<h4 style="margin-top:10px">Interpretación guardada</h4><div class="interp">${esc(run.interpretacion)}</div>`;
+  d.innerHTML = html + '</div>'; $('#histDetailClose').addEventListener('click', () => { d.innerHTML = ''; });
+}
+async function deleteRun(run){
+  if (!confirm(`¿Eliminar la corrida de ${run.empresa} del ${fmtDate(run.fecha)}? Se borrará de todos los lugares donde está guardada.`)) return;
+  const errs = [];
+  try { await localDB.del(run.id); } catch (e) { errs.push('navegador: ' + e.message); }
+  if (run.origenes.includes('nube de Claude')) { try { const db = await getClaudeDb(); if (db) await db.doc('corridas/' + run.id).delete(); } catch (e) { errs.push('nube de Claude: ' + (e && e.message ? e.message : e)); } }
+  if (run.origenes.includes('servidor')) { try { await srv.api('/api/resultados/' + encodeURIComponent(run.id), {method: 'DELETE'}); } catch (e) { errs.push('servidor: ' + e.message); } }
+  if (state.run && state.run.id === run.id) state.run = null;
+  if (errs.length) alertBox('#histAlerts', 'warn', 'La corrida se eliminó parcialmente: ' + esc(errs.join(' · ')));
+  refreshHistory();
+}
+async function exportRun(run){
+  const full = (await loadFullRun(run)) || run; const blob = new Blob([JSON.stringify(full)], {type: 'application/json'});
+  await saveFile(blob, `corrida_${run.empresa_slug || slugify(run.empresa)}_${String(run.fecha || '').slice(0, 10)}.json`);
+}
+async function importRunFile(file){
+  try {
+    const obj = JSON.parse(await file.text()); let rec;
+    if (obj && obj.resultados && obj.id) rec = obj;
+    else if (obj && obj.horizontes && obj.predicciones) { const prev = state.results; state.results = obj; const empresa = ($('#cfgEmpresa').value || '').trim() || file.name.replace(/\.json$/i, ''); $('#cfgEmpresa').value = empresa; rec = buildRecord(); rec.notas = rec.notas || ('Importado de ' + file.name); state.results = prev; }
+    else throw new Error('el archivo no es una corrida ni un resultados.json de esta app');
+    rec.origen_importacion = file.name; const st = await saveRun(rec);
+    alertBox('#histAlerts', 'info', `Corrida importada para <b>${esc(rec.empresa)}</b> · ${esc(describeSaveStatus(st))}`); refreshHistory();
+  } catch (e) { alertBox('#histAlerts', 'err', 'No se pudo importar: ' + esc(e.message)); }
+}
+
+// --- Render de la pestaña ---
+let histCache = {runs: [], problems: []};
+async function refreshHistory(){
+  $('#histStatus').textContent = 'Cargando…';
+  try { histCache = await listRuns(); } catch (e) { histCache = {runs: [], problems: [String(e.message || e)]}; }
+  $('#histStatus').textContent = '';
+  const sel = $('#histEmpresa'); const cur = sel.value; const empresas = Array.from(new Set(histCache.runs.map(r => r.empresa || 'Sin empresa'))).sort((a, b) => a.localeCompare(b, 'es'));
+  sel.innerHTML = '<option value="">Todas las empresas</option>' + empresas.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join(''); if (empresas.includes(cur)) sel.value = cur;
+  $('#empresasList').innerHTML = empresas.map(e => `<option value="${esc(e)}">`).join('');
+  renderHistory(); renderStoreStatus();
+}
+function renderHistory(){
+  const emp = $('#histEmpresa').value; const runs = histCache.runs.filter(r => !emp || (r.empresa || 'Sin empresa') === emp);
+  const k = $('#histKpis'); k.innerHTML = '';
+  const kp = (l, v, hint) => k.insertAdjacentHTML('beforeend', `<div class="kpi"><div class="lab">${l}</div><div class="val">${v}</div><div class="hint">${hint || ''}</div></div>`);
+  kp('Corridas guardadas', fmt(runs.length, 0), emp ? esc(emp) : 'todas las empresas'); kp('Empresas', fmt(new Set(histCache.runs.map(r => r.empresa)).size, 0), 'con al menos una corrida');
+  if (runs.length) { const last = runs[0]; const h0 = (last.horizontes || [])[0]; const kk = (last.kpis || {})[h0] || {}; kp('Última corrida', esc(fmtDate(last.fecha)), esc(last.empresa)); kp(`Casos EL esperados (${h0 || '—'} m, última)`, fmt(kk.casos_el, 1), kk.modo_el ? esc(kk.modo_el) : ''); }
+  const w = $('#histWrap');
+  if (!runs.length) { w.innerHTML = `<p class="small muted" style="padding:12px">Aún no hay corridas guardadas${emp ? ' para ' + esc(emp) : ''}. Entrene un modelo en las pestañas 1 y 2, o importe una corrida en JSON.</p>`; destroyChart('chHistorial'); $('#chHistNote').textContent = 'Seleccione una empresa con dos o más corridas para ver la evolución.'; }
+  else {
+    let html = '<table class="t"><thead><tr><th>Fecha</th><th>Empresa</th><th>Notas</th><th>Corte</th><th class="num">Trabajadores</th><th>Horizontes</th><th class="num">Casos EL (1er h.)</th><th class="num">AUC EL</th><th>Guardado en</th><th>Acciones</th></tr></thead><tbody>';
+    runs.forEach((r, i) => { const h0 = (r.horizontes || [])[0]; const kk = (r.kpis || {})[h0] || {}; const badges = r.origenes.map(o => `<span class="badge ${o === 'navegador' ? 'ok' : 'role'}">${esc(o)}</span>`).join(' ');
+      html += `<tr><td>${esc(fmtDate(r.fecha))}</td><td><b>${esc(r.empresa)}</b></td><td>${esc(r.notas || '')}</td><td>${esc(r.fecha_corte || '')}</td><td class="num">${fmt(r.poblacion, 0)}</td><td>${(r.horizontes || []).join(' · ')}</td><td class="num">${fmt(kk.casos_el, 1)}</td><td class="num">${fmt(kk.auc_el, 3)}</td><td>${badges}</td><td style="white-space:nowrap"><button class="btn small" data-open="${i}">Abrir</button> <button class="btn ghost small" data-summary="${i}">Resumen</button> <button class="btn ghost small" data-export="${i}">JSON</button> <button class="btn ghost small" data-del="${i}">Eliminar</button></td></tr>`; });
+    w.innerHTML = html + '</tbody></table>';
+    w.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openRun(runs[+b.dataset.open])));
+    w.querySelectorAll('[data-summary]').forEach(b => b.addEventListener('click', () => renderRunSummary(runs[+b.dataset.summary])));
+    w.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => exportRun(runs[+b.dataset.export])));
+    w.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => deleteRun(runs[+b.dataset.del])));
+    // evolución de casos esperados (empresa seleccionada o única)
+    const empresasEnVista = new Set(runs.map(r => r.empresa)); const serie = runs.slice().reverse();
+    if (empresasEnVista.size === 1 && serie.length >= 2) { const h0 = Math.min(...serie.flatMap(r => r.horizontes || [])); const labels = serie.map(r => String(r.fecha || '').slice(0, 10) + (r.fecha_corte ? ' (corte ' + r.fecha_corte + ')' : '')); const vals = serie.map(r => ((r.kpis || {})[h0] || {}).casos_el ?? null); barChart('chHistorial', labels, vals, C.s2, {horizontal: false, yLab: `Casos EL esperados a ${h0} meses`, tip: (i) => `${labels[i]}: ${fmt(vals[i], 1)} casos esperados · AUC ${fmt(((serie[i].kpis || {})[h0] || {}).auc_el, 3)}`}); $('#chHistNote').textContent = `${esc(serie[0].empresa)} · casos esperados de enfermedad laboral a ${h0} meses en cada corrida (${serie.length} corridas).`; }
+    else { destroyChart('chHistorial'); $('#chHistNote').textContent = empresasEnVista.size > 1 ? 'Seleccione una empresa para ver la evolución de sus corridas.' : 'Se necesitan al menos dos corridas de la misma empresa para ver la evolución.'; }
+  }
+  if (histCache.problems.length) alertBox('#histAlerts', 'warn', 'Algunos orígenes no respondieron: ' + esc(histCache.problems.join(' · ')));
+}
+async function renderStoreStatus(){
+  const el = $('#storeStatus'); const nLocal = histCache.runs.filter(r => r.origenes.includes('navegador')).length;
+  const parts = [`<div style="margin:4px 0"><span class="badge ok">Navegador</span> IndexedDB de este equipo · ${nLocal} corrida(s) completa(s), con predicciones y Excel.</div>`];
+  const db = claudeDb === undefined ? await getClaudeDb() : claudeDb;
+  parts.push(db ? `<div style="margin:4px 0"><span class="badge ok">Nube de Claude</span> conectada: el resumen de cada corrida se comparte con quienes abren este artefacto en claude.ai.</div>` : `<div style="margin:4px 0"><span class="badge">Nube de Claude</span> disponible solo cuando la app se abre como artefacto dentro de claude.ai.</div>`);
+  parts.push(srv.enabled() ? `<div style="margin:4px 0"><span class="badge ok">Servidor propio</span> ${esc(srv.cfg().url)} · corridas completas compartidas con todo el equipo.</div>` : `<div style="margin:4px 0"><span class="badge">Servidor propio</span> no configurado (opcional).</div>`);
+  el.innerHTML = parts.join('');
+}
+$('#histEmpresa').addEventListener('change', () => { $('#histAlerts').innerHTML = ''; $('#histDetail').innerHTML = ''; renderHistory(); });
+$('#histRefresh').addEventListener('click', () => { $('#histAlerts').innerHTML = ''; refreshHistory(); });
+$('#histImportBtn').addEventListener('click', () => $('#histImport').click());
+$('#histImport').addEventListener('change', async () => { for (const f of Array.from($('#histImport').files)) await importRunFile(f); $('#histImport').value = ''; });
+// servidor opcional
+(function initServerForm(){ const c = srv.cfg(); $('#srvUrl').value = c.url || ''; $('#srvToken').value = c.token || ''; })();
+$('#srvSave').addEventListener('click', () => { srv.save($('#srvUrl').value, $('#srvToken').value); $('#srvStatus').textContent = srv.enabled() ? 'Guardado en este navegador.' : 'Servidor desactivado.'; refreshHistory(); });
+$('#srvClear').addEventListener('click', () => { $('#srvUrl').value = ''; $('#srvToken').value = ''; srv.save('', ''); $('#srvStatus').textContent = 'Servidor desactivado.'; refreshHistory(); });
+$('#srvTest').addEventListener('click', async () => { srv.save($('#srvUrl').value, $('#srvToken').value); if (!srv.enabled()) { $('#srvStatus').textContent = 'Escriba la URL del servidor.'; return; } $('#srvStatus').textContent = 'Probando…'; try { const r = await srv.api('/api/salud', {timeout: 15000}); $('#srvStatus').textContent = `Conectado · ${r.corridas ?? 0} corrida(s) · interpretación con Claude ${r.interpretacion_disponible ? 'disponible' : 'no configurada'}`; refreshHistory(); } catch (e) { $('#srvStatus').textContent = 'Sin conexión: ' + (e.message || e); } });
+(function initEmpresa(){ const last = localStorage.getItem('modelo_el_ultima_empresa'); if (last && !$('#cfgEmpresa').value) $('#cfgEmpresa').value = last; })();
+refreshHistory();
 
 /* ---------------- Arranque ---------------- */
 engine.start().then(() => { renderFileList(); }).catch(e => { setEngineStatus('err', 'No se pudo iniciar el motor Python'); alertBox('#dataAlerts', 'err', 'No se pudo cargar Pyodide (se requiere conexión a internet la primera vez): ' + esc(e.message)); });

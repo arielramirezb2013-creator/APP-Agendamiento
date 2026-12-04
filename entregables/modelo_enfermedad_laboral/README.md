@@ -16,9 +16,27 @@ modelo_enfermedad_laboral/
 │   └── build_app.py                         ← incrusta core/modelo_el.py en la plantilla
 ├── core/modelo_el.py                        ← motor: detección de columnas, cohortes, features, modelos, tablas
 ├── cli/run_pipeline.py                      ← misma lógica por consola: Excel + PNG + JSON
-├── datos_sinteticos/generar_datos_sinteticos.py ← 5 Excel sintéticos para probar
+├── datos_sinteticos/
+│   ├── generar_datos_sinteticos.py          ← genera 5 Excel sintéticos con encabezados heterogéneos
+│   └── ejemplo/                             ← 5 Excel listos para probar la app (600 trabajadores, 2019–2025)
+├── servidor/                                ← OPCIONAL: FastAPI + SQLite · corridas compartidas por empresa + IA
+├── despliegue/                              ← workflows de GitHub Pages/CI, render.yaml, .gitignore del paquete
+├── docs/DESPLIEGUE.md                       ← guía: GitHub, nube, su equipo, Claude, servidor, seguridad
+├── empaquetar.py                            ← arma el ZIP listo para subir a GitHub
 └── README.md
 ```
+
+## 0. Novedades de la versión 1.1 · empresas, historial y despliegue
+
+- **Nombre de la empresa** en la configuración. Cada entrenamiento se guarda como una **corrida** de esa empresa.
+- Pestaña **Empresas e historial**: filtra por empresa, reabre una corrida (resultados y Excel sin reentrenar), muestra su
+  resumen, exporta/importa JSON, elimina, y grafica la evolución de casos esperados entre corridas de la misma empresa.
+- Guardado en tres niveles acumulables: **navegador** (IndexedDB, siempre), **nube de Claude** (cuando la app se abre como
+  artefacto en claude.ai; guarda el resumen compacto) y **servidor propio** (opcional, corridas completas para todo el equipo).
+- **Interpretación con Claude** también fuera de claude.ai a través del servidor propio (`POST /api/interpretar`, clave solo
+  en el servidor); la interpretación se guarda con la corrida.
+- Paquete desplegable: `python empaquetar.py` genera el ZIP; `docs/DESPLIEGUE.md` explica GitHub Pages, Render/Railway/Azure,
+  Docker, Claude Code y la protección de datos.
 
 ## 1. Uso de la app
 

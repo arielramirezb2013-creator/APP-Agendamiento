@@ -230,3 +230,5 @@ App HTML de archivo único que ejecuta Python en el navegador (Pyodide) para ent
 (planta de personal, incapacidades, PVE, accidentes de trabajo, enfermedad laboral), modelos de enfermedad laboral,
 ausentismo alto y patologías a 12, 36 y 60 meses, con riesgo por cargo, planta y patología, gráficas de entrenamiento,
 Excel por horizonte e interpretación con Claude. Ver `modelo_enfermedad_laboral/README.md`.
+Versión 1.1: resultados guardados por empresa (navegador, nube de Claude, servidor opcional), historial de corridas y paquete
+desplegable en GitHub Pages (`modelo_enfermedad_laboral/docs/DESPLIEGUE.md`, `python modelo_enfermedad_laboral/empaquetar.py`).

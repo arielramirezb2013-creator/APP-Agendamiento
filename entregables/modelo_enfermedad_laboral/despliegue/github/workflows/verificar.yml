@@ -1,0 +1,27 @@
+# Verificación continua: genera datos sintéticos y corre el motor en CPython para detectar regresiones.
+name: Verificar motor Python
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install pandas scikit-learn openpyxl matplotlib
+      - name: Ejecutar pipeline con datos sintéticos (modo rápido)
+        run: |
+          set -e
+          if [ -f app/build_app.py ]; then MOD=.; else MOD=entregables/modelo_enfermedad_laboral; fi
+          python "$MOD/datos_sinteticos/generar_datos_sinteticos.py" --out /tmp/datos --n 800
+          python "$MOD/cli/run_pipeline.py" --in /tmp/datos --out /tmp/salida --rapido --sin-figuras
+          ls -la /tmp/salida
+          python "$MOD/app/build_app.py"

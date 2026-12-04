@@ -1,0 +1,25 @@
+# Plantilla de Render (New → Blueprint). Crea el servidor opcional como servicio Docker con disco persistente.
+# Después de crearlo agregue ANTHROPIC_API_KEY (para la interpretación con Claude) y ajuste CORS_ORIGINS.
+services:
+  - type: web
+    name: modelo-enfermedad-laboral
+    runtime: docker
+    dockerfilePath: ./servidor/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /
+    disk:
+      name: datos-modelo-el
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: API_TOKEN
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
