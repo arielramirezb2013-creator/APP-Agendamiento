@@ -221,3 +221,12 @@ echo "ML OK"
 ```
 
 Si los 4 echo aparecen, el paquete está íntegro.
+
+---
+
+## Módulo adicional · Modelo predictivo de enfermedad laboral (`modelo_enfermedad_laboral/`)
+
+App HTML de archivo único que ejecuta Python en el navegador (Pyodide) para entrenar, a partir de las bases de la empresa
+(planta de personal, incapacidades, PVE, accidentes de trabajo, enfermedad laboral), modelos de enfermedad laboral,
+ausentismo alto y patologías a 12, 36 y 60 meses, con riesgo por cargo, planta y patología, gráficas de entrenamiento,
+Excel por horizonte e interpretación con Claude. Ver `modelo_enfermedad_laboral/README.md`.

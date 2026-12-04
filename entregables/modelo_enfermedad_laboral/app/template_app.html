@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo predictivo de enfermedad laboral y ausentismo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f6fa; --surface-1:#ffffff; --surface-2:#eef2f8; --border:#dde3ec;
+  --text-primary:#191919; --text-secondary:#666666; --text-muted:#8a8f98;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --series-4:#f2a600; --series-5:#ee7fac; --series-6:#008a17; --series-7:#6a4ce2; --series-8:#ec4647;
+  --seq-100:#cce3fd; --seq-200:#9dc8f7; --seq-300:#6aabf1; --seq-400:#338ced; --seq-500:#2370cd; --seq-600:#1757ac; --seq-700:#0e3d7e;
+  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d;
+  --brand:#0e3d7e; --brand-2:#1757ac; --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text-primary);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.45}
+h1,h2,h3,h4{margin:0 0 .4em;font-weight:600;line-height:1.25}
+h1{font-size:20px} h2{font-size:17px} h3{font-size:15px} h4{font-size:13.5px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}
+p{margin:.3em 0 .8em}
+a{color:var(--brand-2)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+header.top{background:linear-gradient(90deg,var(--brand),var(--brand-2));color:#fff;padding:14px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header.top .logo{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.15);display:grid;place-items:center;font-weight:700}
+header.top h1{color:#fff;margin:0}
+header.top .sub{opacity:.85;font-size:12.5px}
+header.top .status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;background:rgba(255,255,255,.14);padding:6px 10px;border-radius:999px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warning);box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.dot.ok{background:var(--good)} .dot.err{background:var(--critical)}
+nav.tabs{display:flex;gap:4px;padding:10px 22px 0;background:var(--surface-1);border-bottom:1px solid var(--border);overflow-x:auto}
+nav.tabs button{border:0;background:transparent;padding:10px 14px;border-radius:10px 10px 0 0;font:inherit;font-weight:500;color:var(--text-secondary);cursor:pointer;white-space:nowrap}
+nav.tabs button.active{color:var(--brand);background:var(--bg);box-shadow:inset 0 -2px 0 var(--brand)}
+nav.tabs button:disabled{opacity:.45;cursor:not-allowed}
+main{padding:18px 22px 40px;max-width:1400px;margin:0 auto}
+section.view{display:none} section.view.active{display:block}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px}
+.grid{display:grid;gap:14px}
+.grid.c2{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+.grid.c3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.grid.c4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.kpi{background:var(--surface-1);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.kpi .lab{font-size:12px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}
+.kpi .val{font-size:26px;font-weight:700;margin-top:4px;color:var(--text-primary)}
+.kpi .hint{font-size:12px;color:var(--text-muted);margin-top:2px}
+.btn{border:1px solid var(--brand-2);background:var(--brand-2);color:#fff;font:inherit;font-weight:600;padding:9px 16px;border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{filter:brightness(1.07)} .btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
+.btn.secondary{background:var(--surface-1);color:var(--brand-2)}
+.btn.ghost{background:transparent;border-color:var(--border);color:var(--text-primary)}
+.btn.small{padding:6px 10px;font-size:12.5px;font-weight:500}
+.drop{border:2px dashed #b8c4d6;border-radius:var(--radius);padding:28px;text-align:center;background:var(--surface-1);transition:.15s}
+.drop.over{border-color:var(--series-1);background:#eef5fd}
+.drop input{display:none}
+.filecard{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;background:var(--surface-1)}
+.filecard .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.filecard .name{font-weight:600;flex:1;min-width:160px;word-break:break-all}
+.badge{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--text-secondary);font-weight:500}
+.badge.role{background:#e6f0fd;color:var(--brand)}
+.badge.ok{background:#e4f6e7;color:#0b6b1a} .badge.warn{background:#fff3d6;color:#8a5a00} .badge.err{background:#fde4e4;color:#9b1c1c}
+select,input[type=text],input[type=number],input[type=date]{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--text-primary);min-width:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text-secondary)}
+label.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary)}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+table.t th{color:var(--text-secondary);font-weight:600;background:var(--surface-2);position:sticky;top:0;cursor:pointer;white-space:nowrap}
+table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tablewrap{max-height:420px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px 14px;margin-top:10px}
+.map-grid .req{color:var(--critical)}
+.progress{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+.progress > div{height:100%;background:linear-gradient(90deg,var(--series-1),var(--seq-600));width:0;transition:width .3s}
+.console{background:#111827;color:#d1d5db;font-family:ui-monospace,Menlo,monospace;font-size:12px;border-radius:10px;padding:10px 12px;max-height:230px;overflow:auto;white-space:pre-wrap}
+.chartbox{position:relative;height:280px}
+.chartbox.tall{height:360px}
+.charthead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.charthead h3{margin:0;font-size:14px}
+.muted{color:var(--text-secondary)}
+.small{font-size:12.5px}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.pill-row button{border:1px solid var(--border);background:var(--surface-1);font:inherit;padding:6px 12px;border-radius:999px;cursor:pointer;font-weight:500}
+.pill-row button.active{background:var(--brand-2);border-color:var(--brand-2);color:#fff}
+.alert{border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;border:1px solid}
+.alert.info{background:#eef5fd;border-color:#bcd6f5;color:#0e3d7e}
+.alert.warn{background:#fff7e6;border-color:#f6d99a;color:#6b4600}
+.alert.err{background:#fdecec;border-color:#f3b4b4;color:#8a1c1c}
+.heat td.h{color:var(--text-primary);text-align:right;font-variant-numeric:tabular-nums}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.concept{border-left:4px solid var(--series-1);padding:8px 12px;background:var(--surface-1);border-radius:0 10px 10px 0;margin-bottom:10px}
+.concept b{color:var(--brand)}
+.schema{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:12px 0;font-size:12.5px}
+.schema .box{border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--surface-2)}
+.schema .t0{font-weight:700;color:var(--brand);text-align:center}
+footer{padding:14px 22px;color:var(--text-muted);font-size:12px;text-align:center}
+.interp{white-space:pre-wrap;line-height:1.55;background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:14px;min-height:80px}
+.sr{position:absolute;left:-9999px}
+@media (max-width:700px){main{padding:12px}.chartbox{height:240px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">EL</div>
+  <div>
+    <h1>Modelo predictivo de enfermedad laboral y ausentismo</h1>
+    <div class="sub">Horizontes 12 · 36 · 60 meses · cargos, plantas y patologías · Python ejecutado en su navegador (los datos no salen de su equipo)</div>
+  </div>
+  <div class="status"><span class="dot" id="engineDot"></span><span id="engineText">Cargando motor Python…</span></div>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-view="intro" class="active">Inicio y conceptos</button>
+  <button data-view="datos">1 · Cargar bases</button>
+  <button data-view="config" id="tabConfig" disabled>2 · Configurar y entrenar</button>
+  <button data-view="entren" id="tabEntren" disabled>3 · Entrenamiento</button>
+  <button data-view="result" id="tabResult" disabled>4 · Resultados</button>
+  <button data-view="descargas" id="tabDesc" disabled>5 · Descargas e interpretación</button>
+</nav>
+<main>
+
+<!-- ============================== INTRO ============================== -->
+<section class="view active" id="view-intro">
+  <div class="grid c2">
+    <div class="card">
+      <h2>¿Qué hace esta aplicación?</h2>
+      <p>Toma las bases de información de la empresa (planta de personal, incapacidades, PVE, accidentes de trabajo y enfermedad laboral calificada), detecta automáticamente qué columnas sirven, construye cohortes temporales y entrena modelos de aprendizaje automático que estiman, para cada trabajador activo, la probabilidad de:</p>
+      <ul>
+        <li><b>Enfermedad laboral</b> calificada (objetivo principal) a 12, 36 y 60 meses.</li>
+        <li><b>Ausentismo alto</b> por incapacidad (días en el horizonte por encima del umbral).</li>
+        <li><b>Incapacidad por grupo de patología</b> (osteomuscular, salud mental, respiratorio, etc.).</li>
+      </ul>
+      <p>Luego agrega el riesgo por <b>cargo</b>, <b>planta/sede</b>, <b>área</b> y <b>patología</b>, y entrega gráficas de entrenamiento, tablas de resultados y un Excel por horizonte.</p>
+      <div class="schema">
+        <div class="box"><b>Pasado (≤ t0)</b><br>Variables: demografía, antigüedad, incapacidades 12/24/36 m, PVE (sintomático/caso), accidentes, tasas históricas del cargo y la planta.</div>
+        <div class="t0">t0<br>fecha de corte</div>
+        <div class="box"><b>Futuro (t0, t0+h]</b><br>Etiqueta: ¿ocurrió enfermedad laboral? ¿días de incapacidad ≥ umbral? ¿incapacidad por patología X?</div>
+      </div>
+      <p class="small muted">Para entrenar se generan varias fechas de corte históricas (cohortes) por horizonte; la predicción final usa la última fecha disponible y la población activa. Todo el procesamiento (pandas + scikit-learn) ocurre dentro del navegador mediante Pyodide.</p>
+    </div>
+    <div class="card">
+      <h2>Bases que puede subir (Excel o CSV)</h2>
+      <table class="t">
+        <thead><tr><th>Base</th><th>Columnas mínimas</th><th>Columnas útiles adicionales</th></tr></thead>
+        <tbody>
+          <tr><td><b>Planta de personal</b></td><td>Identificación</td><td>Cargo, área, planta/sede, regional, sociedad, sexo, fecha nacimiento/edad, fecha ingreso, fecha retiro, tipo contrato, estado</td></tr>
+          <tr><td><b>Incapacidades / ausentismo</b></td><td>Identificación, fecha inicio</td><td>Fecha fin, días, código CIE-10, diagnóstico, origen (EG / AT / EL / licencia), prórroga, cargo, planta</td></tr>
+          <tr><td><b>PVE (casos de salud, sintomáticos)</b></td><td>Identificación, fecha, clasificación</td><td>Programa (osteomuscular, auditivo, psicosocial…), segmento corporal, CIE-10</td></tr>
+          <tr><td><b>Accidentes de trabajo</b></td><td>Identificación, fecha</td><td>Severidad, días de incapacidad, mecanismo, parte del cuerpo, tipo de lesión</td></tr>
+          <tr><td><b>Enfermedad laboral calificada</b></td><td>Identificación, fecha (en firme / calificación)</td><td>CIE-10, diagnóstico, origen calificado, entidad calificadora, % PCL</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted" style="margin-top:8px">Los nombres de columna pueden variar: la app los reconoce por sinónimos y por contenido, y usted puede corregir el mapeo. Si no hay base de enfermedad laboral, se usa como proxy la incapacidad de origen laboral y, si hace falta, los “casos” del PVE.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Marco conceptual (Colombia)</h2>
+    <div class="grid c3">
+      <div class="concept"><b>Enfermedad laboral (EL)</b> · Ley 1562 de 2012, art. 4: la contraída como resultado de la exposición a factores de riesgo inherentes a la actividad laboral o del medio en que el trabajador se ha visto obligado a trabajar. La tabla de enfermedades laborales es el Decreto 1477 de 2014 (modificado por el Decreto 676 de 2020); una enfermedad fuera de la tabla se reconoce si se demuestra la relación de causalidad.</div>
+      <div class="concept"><b>Accidente de trabajo (AT)</b> · Ley 1562 de 2012, art. 3: suceso repentino que sobreviene por causa o con ocasión del trabajo y produce lesión orgánica, perturbación funcional o psiquiátrica, invalidez o muerte. Se usa como variable predictora (frecuencia, severidad, días perdidos).</div>
+      <div class="concept"><b>Incapacidad temporal y ausentismo</b> · La incapacidad es el reconocimiento de que el trabajador no puede laborar por un tiempo (origen común o laboral). El ausentismo por causa médica se mide en eventos y días; aquí se excluyen licencias (maternidad, paternidad, luto) y permisos para no contaminar la señal de salud.</div>
+      <div class="concept"><b>PVE · Programa de Vigilancia Epidemiológica</b> · Exigido en el SG-SST (Decreto 1072 de 2015, Resolución 0312 de 2019). Hace seguimiento sistemático a los expuestos a un peligro (biomecánico, ruido, psicosocial…). Clasificación típica: <i>sano → sintomático → sospechoso → caso</i>. El modelo convierte estas categorías en un ordinal y usa el máximo y la última clasificación por trabajador.</div>
+      <div class="concept"><b>Planta de personal</b> · Define el denominador (población expuesta) y permite medir antigüedad, edad y seguir a quién estaba activo en cada fecha de corte. Sin ella la población se infiere de quienes tienen eventos, lo que sesga las tasas.</div>
+      <div class="concept"><b>Patología (grupo CIE-10)</b> · Los diagnósticos se agrupan por capítulos CIE-10 relevantes para SST: osteomuscular/DME (incluye túnel carpiano G56), salud mental, respiratorio, auditivo, lesiones, etc. En Colombia más del 80 % de las EL calificadas son osteomusculares (Fasecolda).</div>
+    </div>
+    <p class="small muted">Métricas: ROC-AUC (capacidad de ordenar), PR-AUC (precisión-recall, relevante en eventos raros), Brier (calibración), lift del decil 10 (cuántas veces más eventos concentra el 10 % de mayor riesgo). Las probabilidades se calibran para que los “casos esperados” (suma de probabilidades) sean interpretables.</p>
+  </div>
+</section>
+
+<!-- ============================== DATOS ============================== -->
+<section class="view" id="view-datos">
+  <div class="card">
+    <h2>1 · Cargue las bases de la empresa</h2>
+    <div class="drop" id="drop">
+      <input type="file" id="fileInput" multiple accept=".xlsx,.xls,.csv,.xlsm">
+      <p style="margin:0 0 6px"><b>Arrastre aquí los archivos</b> (Excel o CSV) o</p>
+      <button class="btn secondary" id="pickBtn">Seleccionar archivos</button>
+      <p class="small muted" style="margin-top:8px">Puede subir de 1 a 5 bases. Se toma la hoja con más filas y se detecta el encabezado automáticamente; luego podrá ajustar hoja, rol y columnas.</p>
+    </div>
+    <div class="toolbar" style="margin-top:10px">
+      <button class="btn" id="analyzeBtn" disabled>Analizar bases y detectar columnas</button>
+      <button class="btn ghost small" id="demoBtn" title="Carga un conjunto sintético pequeño para probar la app">Usar datos de demostración</button>
+      <span class="small muted" id="filesSummary"></span>
+    </div>
+    <div id="dataAlerts"></div>
+  </div>
+  <div id="fileCards" class="grid c2"></div>
+  <div class="card" id="goConfigCard" style="display:none">
+    <div class="toolbar"><button class="btn" id="goConfigBtn">Continuar a configuración →</button><span class="small muted">Revise que cada base tenga el rol correcto y los campos requeridos (<span style="color:var(--critical)">*</span>) mapeados.</span></div>
+  </div>
+</section>
+
+<!-- ============================== CONFIG ============================== -->
+<section class="view" id="view-config">
+  <div class="grid c2">
+    <div class="card">
+      <h2>2 · Configuración del entrenamiento</h2>
+      <div class="grid c2" style="gap:10px">
+        <label class="f">Horizontes (meses)
+          <div style="display:flex;gap:12px;margin-top:4px">
+            <label class="chk"><input type="checkbox" class="hz" value="12" checked> 12</label>
+            <label class="chk"><input type="checkbox" class="hz" value="36" checked> 36</label>
+            <label class="chk"><input type="checkbox" class="hz" value="60" checked> 60</label>
+          </div>
+        </label>
+        <label class="f">Fecha de corte para la predicción <input type="date" id="cfgFecha"><span class="small muted">Vacío = última fecha observada en los datos.</span></label>
+        <label class="f">Umbral de ausentismo alto
+          <select id="cfgUmbral"><option value="P80">Percentil 80 de días en el horizonte</option><option value="P90">Percentil 90</option><option value="P75">Percentil 75</option><option value="15">≥ 15 días</option><option value="30">≥ 30 días</option><option value="60">≥ 60 días</option><option value="90">≥ 90 días</option></select>
+        </label>
+        <label class="f">Máximo de cohortes históricas por horizonte <input type="number" id="cfgCohortes" min="1" max="12" value="6"></label>
+        <label class="f">Mínimo de positivos para entrenar (EL / ausentismo) <input type="number" id="cfgMinPos" min="5" max="200" value="15"></label>
+        <label class="f">Mínimo de positivos por patología <input type="number" id="cfgMinPat" min="10" max="500" value="30"></label>
+      </div>
+      <h4 style="margin-top:14px">Fuentes para la etiqueta de enfermedad laboral</h4>
+      <label class="chk"><input type="checkbox" id="cfgElBase" checked> Base de enfermedad laboral calificada (fecha en firme)</label>
+      <label class="chk"><input type="checkbox" id="cfgElInc" checked> Incapacidades con origen “enfermedad laboral”</label>
+      <label class="chk"><input type="checkbox" id="cfgElPve"> “Casos” del PVE (se activa automáticamente si hay muy pocos positivos)</label>
+      <h4 style="margin-top:14px">Rendimiento</h4>
+      <label class="chk"><input type="checkbox" id="cfgRapido" checked> Modo rápido (menos árboles; recomendado en el navegador)</label>
+      <div class="toolbar" style="margin-top:14px">
+        <button class="btn" id="trainBtn">Entrenar modelos</button>
+        <button class="btn ghost" id="backDataBtn">← Volver a las bases</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Progreso</h2>
+      <div class="progress"><div id="progBar"></div></div>
+      <p class="small muted" id="progText">En espera.</p>
+      <div class="console" id="console">Listo para entrenar.</div>
+      <div id="trainAlerts"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== ENTRENAMIENTO ============================== -->
+<section class="view" id="view-entren">
+  <div class="card">
+    <div class="toolbar" style="justify-content:space-between">
+      <div>
+        <h2 style="margin:0">3 · Entrenamiento y evaluación</h2>
+        <span class="small muted">Métricas calculadas en trabajadores no vistos (25 % reservado, división por persona).</span>
+      </div>
+      <div class="pill-row" id="hzPillsEntren" style="margin:0"></div>
+    </div>
+    <div class="pill-row" id="targetPills"><button data-t="el" class="active">Enfermedad laboral</button><button data-t="aus">Ausentismo alto</button></div>
+    <div id="entrenKpis" class="grid c4"></div>
+    <div id="entrenNote"></div>
+  </div>
+  <div class="grid c2">
+    <div class="card"><div class="charthead"><h3>Curva ROC</h3><button class="btn ghost small" data-png="chRoc">PNG</button></div><div class="chartbox"><canvas id="chRoc"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Precisión – Recall</h3><button class="btn ghost small" data-png="chPr">PNG</button></div><div class="chartbox"><canvas id="chPr"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Tasa observada por decil de riesgo (prueba)</h3><button class="btn ghost small" data-png="chDec">PNG</button></div><div class="chartbox"><canvas id="chDec"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Calibración (predicho vs observado)</h3><button class="btn ghost small" data-png="chCal">PNG</button></div><div class="chartbox"><canvas id="chCal"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Distribución de probabilidades (prueba)</h3><button class="btn ghost small" data-png="chHist">PNG</button></div><div class="chartbox"><canvas id="chHist"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Importancia de variables (Random Forest)</h3><button class="btn ghost small" data-png="chImp">PNG</button></div><div class="chartbox tall"><canvas id="chImp"></canvas></div></div>
+  </div>
+  <div class="card">
+    <h3>Modelos por patología (incapacidad en el horizonte)</h3>
+    <div class="tablewrap" id="patMetricsWrap"></div>
+  </div>
+  <div class="card">
+    <h3>Cohortes y bitácora</h3>
+    <div id="cohortesInfo" class="small"></div>
+    <details><summary class="small muted">Ver bitácora de procesamiento</summary><div class="console" id="logOut"></div></details>
+  </div>
+</section>
+
+<!-- ============================== RESULTADOS ============================== -->
+<section class="view" id="view-result">
+  <div class="card">
+    <div class="toolbar" style="justify-content:space-between">
+      <div><h2 style="margin:0">4 · Resultados de la predicción</h2><span class="small muted" id="resultSub"></span></div>
+      <div class="pill-row" id="hzPillsRes" style="margin:0"></div>
+    </div>
+    <div id="resKpis" class="grid c4"></div>
+    <div id="resNotes"></div>
+  </div>
+  <div class="grid c2">
+    <div class="card"><div class="charthead"><h3>Cargos con más casos esperados de enfermedad laboral</h3><button class="btn ghost small" data-png="chElCargo">PNG</button></div><div class="chartbox tall"><canvas id="chElCargo"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Plantas / sedes · casos esperados de enfermedad laboral</h3><button class="btn ghost small" data-png="chElPlanta">PNG</button></div><div class="chartbox tall"><canvas id="chElPlanta"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Patologías esperadas en la enfermedad laboral</h3><button class="btn ghost small" data-png="chElPat">PNG</button></div><div class="chartbox"><canvas id="chElPat"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Patologías que generarán incapacidad (trabajadores esperados)</h3><button class="btn ghost small" data-png="chPat">PNG</button></div><div class="chartbox tall"><canvas id="chPat"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Cargos con más trabajadores en ausentismo alto esperado</h3><button class="btn ghost small" data-png="chAusCargo">PNG</button></div><div class="chartbox tall"><canvas id="chAusCargo"></canvas></div></div>
+    <div class="card"><div class="charthead"><h3>Plantas / sedes · ausentismo alto esperado</h3><button class="btn ghost small" data-png="chAusPlanta">PNG</button></div><div class="chartbox tall"><canvas id="chAusPlanta"></canvas></div></div>
+  </div>
+  <div class="card">
+    <h3>Tablas de resultados</h3>
+    <div class="pill-row" id="tablePills"></div>
+    <div class="tablewrap" id="resTableWrap"></div>
+  </div>
+  <div class="card">
+    <h3>Cargo × patología (trabajadores esperados con incapacidad)</h3>
+    <div class="tablewrap" id="heatWrap"></div>
+  </div>
+  <div class="card">
+    <h3>Trabajadores con mayor riesgo</h3>
+    <div class="toolbar">
+      <input type="text" id="predFilter" placeholder="Filtrar por identificación, cargo o planta…" style="min-width:260px">
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">Ordenar por <select id="predSort"></select></label>
+      <span class="small muted" id="predCount"></span>
+    </div>
+    <div class="tablewrap" id="predWrap"></div>
+  </div>
+</section>
+
+<!-- ============================== DESCARGAS ============================== -->
+<section class="view" id="view-descargas">
+  <div class="grid c2">
+    <div class="card">
+      <h2>5 · Descargas</h2>
+      <p class="small muted">Un libro Excel por horizonte con resumen, métricas, riesgo por cargo/planta/área, patologías, plan de intervención por deciles, importancias, predicciones individuales, mapeo de columnas, bitácora y glosario.</p>
+      <div id="dlButtons" class="toolbar"></div>
+      <div class="toolbar">
+        <button class="btn secondary" id="dlAllPng">Descargar todas las gráficas (ZIP de PNG)</button>
+        <button class="btn ghost" id="dlJson">Descargar resultados.json</button>
+      </div>
+      <div id="dlAlerts"></div>
+    </div>
+    <div class="card">
+      <h2>Interpretación con Claude</h2>
+      <p class="small muted">Genera una lectura ejecutiva de los resultados (hallazgos, cargos/plantas/patologías prioritarias, recomendaciones para el SG-SST y los PVE, y advertencias sobre la calidad de los datos). Disponible cuando la app se abre dentro de Claude; fuera de Claude puede copiar el resumen y pegarlo en una conversación.</p>
+      <div class="toolbar">
+        <button class="btn" id="interpBtn">Interpretar resultados con Claude</button>
+        <button class="btn ghost" id="copySummaryBtn">Copiar resumen para Claude</button>
+      </div>
+      <div class="interp" id="interpOut">Aún no hay interpretación.</div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>Motor: pandas + scikit-learn (Pyodide) · Modelos: Random Forest balanceado (EL y ausentismo) y Gradient Boosting (patologías) con calibración isotónica/Platt · Los archivos se procesan localmente en su navegador.</footer>
+
+<!-- ======= Núcleo Python (inyectado por build_app.py) ======= -->
+<script type="text/plain" id="py-core">__PY_CORE__</script>
+
+<script>
+/* =====================================================================
+   Motor Pyodide (worker con fallback a hilo principal)
+   ===================================================================== */
+const PYODIDE_VERSION = 'v0.27.7';
+const DEFAULT_INDEX = `https://cdn.jsdelivr.net/pyodide/${PYODIDE_VERSION}/full/`;
+function pyodideIndexURL(){
+  try{ const q = new URLSearchParams(location.search).get('pyodide'); if(q) return q.endsWith('/')? q : q+'/'; }catch(e){}
+  return (window.PYODIDE_INDEX_URL || DEFAULT_INDEX);
+}
+const PY_GLUE = `
+import json, sys
+sys.path.insert(0, '/home/pyodide')
+import modelo_el as M
+TABLES = {}; NAMES = {}; RESULTS = None
+def js_set_tables(tables_json, names_json):
+    global TABLES, NAMES
+    data = json.loads(tables_json); NAMES = json.loads(names_json)
+    TABLES = {k: M.table_from_rows(rows) for k, rows in data.items()}
+    return json.dumps(M.inspect_tables(TABLES, NAMES), default=M._json_default, ensure_ascii=False)
+def js_run(roles_json, mappings_json, config_json, cb):
+    global RESULTS
+    def prog(p, m):
+        try: cb(int(p), str(m))
+        except Exception: pass
+    RESULTS = M.run_pipeline(TABLES, json.loads(roles_json), json.loads(mappings_json), json.loads(config_json), progress=prog)
+    return M.results_to_json(RESULTS)
+def js_excel(h):
+    return json.dumps(M.excel_tables_for_horizon(RESULTS, int(h)), default=M._json_default, ensure_ascii=False)
+`;
+
+// Código del motor (se ejecuta igual dentro del worker o en el hilo principal)
+const ENGINE_SRC = `
+const Engine = {
+  pyodide: null,
+  async init(indexURL, coreSrc, status){
+    status('Descargando Pyodide…');
+    if (typeof loadPyodide === 'undefined') {
+      if (typeof importScripts === 'function') importScripts(indexURL + 'pyodide.js');
+      else await new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=indexURL+'pyodide.js'; s.onload=res; s.onerror=()=>rej(new Error('No se pudo cargar pyodide.js')); document.head.appendChild(s); });
+    }
+    this.pyodide = await loadPyodide({ indexURL });
+    status('Instalando pandas y scikit-learn…');
+    await this.pyodide.loadPackage(['pandas', 'scikit-learn']);
+    this.pyodide.FS.writeFile('/home/pyodide/modelo_el.py', coreSrc);
+    status('Iniciando motor…');
+    await this.pyodide.runPythonAsync(${JSON.stringify(PY_GLUE)});
+    return true;
+  },
+  inspect(tablesJson, namesJson){
+    const f = this.pyodide.globals.get('js_set_tables');
+    const r = f(tablesJson, namesJson); f.destroy && f.destroy(); return r;
+  },
+  run(rolesJson, mappingsJson, configJson, cb){
+    const f = this.pyodide.globals.get('js_run');
+    const r = f(rolesJson, mappingsJson, configJson, cb); f.destroy && f.destroy(); return r;
+  },
+  excel(h){ const f = this.pyodide.globals.get('js_excel'); const r = f(h); f.destroy && f.destroy(); return r; }
+};
+`;
+const WORKER_SRC = ENGINE_SRC + `
+self.onmessage = async (ev) => {
+  const m = ev.data;
+  try {
+    if (m.type === 'init') { await Engine.init(m.indexURL, m.coreSrc, (s)=>self.postMessage({type:'status', msg:s})); self.postMessage({type:'ready'}); }
+    else if (m.type === 'inspect') { self.postMessage({type:'inspected', id:m.id, result: Engine.inspect(m.tablesJson, m.namesJson)}); }
+    else if (m.type === 'run') { const r = Engine.run(m.rolesJson, m.mappingsJson, m.configJson, (p,msg)=>self.postMessage({type:'progress', pct:p, msg})); self.postMessage({type:'done', id:m.id, result:r}); }
+    else if (m.type === 'excel') { self.postMessage({type:'excel', id:m.id, h:m.h, result: Engine.excel(m.h)}); }
+  } catch (e) { self.postMessage({type:'error', id:m.id, message: (e && e.message) ? e.message : String(e)}); }
+};
+`;
+
+const engine = {
+  worker: null, main: null, ready: false, pending: {}, seq: 0,
+  onProgress: null,
+  async start(){
+    const coreSrc = document.getElementById('py-core').textContent;
+    const indexURL = pyodideIndexURL();
+    setEngineStatus('wait', 'Cargando motor Python…');
+    try {
+      await this.startWorker(indexURL, coreSrc);
+    } catch (e) {
+      console.warn('Worker no disponible, usando hilo principal:', e);
+      logConsole('Worker no disponible (' + e.message + '); el motor correrá en el hilo principal (la interfaz puede congelarse durante el entrenamiento).');
+      await this.startMain(indexURL, coreSrc);
+    }
+  },
+  startWorker(indexURL, coreSrc){
+    return new Promise((resolve, reject) => {
+      let w;
+      try { w = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], {type:'application/javascript'}))); } catch (e) { return reject(e); }
+      const timer = setTimeout(()=>{ try{w.terminate();}catch(_){} reject(new Error('tiempo de espera agotado al iniciar el worker')); }, 240000);
+      w.onerror = (e) => { clearTimeout(timer); reject(new Error(e.message || 'error en worker')); };
+      w.onmessage = (ev) => {
+        const m = ev.data;
+        if (m.type === 'status') { setEngineStatus('wait', m.msg); return; }
+        if (m.type === 'ready') { clearTimeout(timer); this.worker = w; this.ready = true; setEngineStatus('ok', 'Motor Python listo'); w.onerror = (e)=>logConsole('Error en el motor: ' + (e.message||e)); resolve(); return; }
+        if (m.type === 'progress') { this.onProgress && this.onProgress(m.pct, m.msg); return; }
+        if (m.type === 'error') { clearTimeout(timer); const p = this.pending[m.id]; if (p) { delete this.pending[m.id]; p.reject(new Error(m.message)); } else reject(new Error(m.message)); return; }
+        const p = this.pending[m.id]; if (p) { delete this.pending[m.id]; p.resolve(m.result); }
+      };
+      w.postMessage({type:'init', indexURL, coreSrc});
+    });
+  },
+  async startMain(indexURL, coreSrc){
+    const Engine = (new Function(ENGINE_SRC + ' return Engine;'))();
+    await Engine.init(indexURL, coreSrc, (s)=>setEngineStatus('wait', s));
+    this.main = Engine; this.ready = true; setEngineStatus('ok', 'Motor Python listo (hilo principal)');
+  },
+  call(type, payload){
+    if (this.worker) {
+      return new Promise((resolve, reject) => { const id = ++this.seq; this.pending[id] = {resolve, reject}; this.worker.postMessage(Object.assign({type, id}, payload)); });
+    }
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        try {
+          if (type === 'inspect') resolve(this.main.inspect(payload.tablesJson, payload.namesJson));
+          else if (type === 'run') resolve(this.main.run(payload.rolesJson, payload.mappingsJson, payload.configJson, (p,m)=>this.onProgress && this.onProgress(p,m)));
+          else if (type === 'excel') resolve(this.main.excel(payload.h));
+        } catch (e) { reject(e); }
+      }, 30);
+    });
+  }
+};
+
+/* =====================================================================
+   Estado de la aplicación
+   ===================================================================== */
+const state = { files: [], inspect: null, roles: {}, mappings: {}, results: null, hz: null, target: 'el', charts: {}, excelCache: {} };
+const ROLE_LABELS = {planta:'Planta de personal', incapacidades:'Incapacidades / ausentismo', pve:'PVE (vigilancia epidemiológica)', accidentes:'Accidentes de trabajo', enfermedad_laboral:'Enfermedad laboral calificada', omitir:'— Omitir esta tabla —'};
+const REQUIRED = {planta:['id'], incapacidades:['id','fecha_inicio'], pve:['id','fecha','clasificacion'], accidentes:['id','fecha'], enfermedad_laboral:['id','fecha']};
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, d=2) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : (typeof v === 'number' ? v.toLocaleString('es-CO', {maximumFractionDigits:d}) : String(v));
+const pct = (v, d=1) => (v === null || v === undefined) ? '—' : (v*100).toLocaleString('es-CO',{maximumFractionDigits:d}) + ' %';
+
+function setEngineStatus(kind, text){ const d = $('#engineDot'); d.className = 'dot' + (kind==='ok'?' ok':kind==='err'?' err':''); $('#engineText').textContent = text; }
+function logConsole(msg){ const c = $('#console'); c.textContent += (c.textContent ? '\n' : '') + msg; c.scrollTop = c.scrollHeight; }
+function alertBox(container, kind, html){ const d = document.createElement('div'); d.className = 'alert ' + kind; d.innerHTML = html; $(container).appendChild(d); }
+
+/* ---------------- Navegación ---------------- */
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+function showView(v){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('section.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  window.scrollTo({top:0});
+}
+
+/* =====================================================================
+   1 · Carga de archivos (SheetJS → filas JSON)
+   ===================================================================== */
+const drop = $('#drop'), fileInput = $('#fileInput');
+$('#pickBtn').addEventListener('click', () => fileInput.click());
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+
+function dateToISO(d){ const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
+function sheetRows(ws){
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null, blankrows:false});
+  for (const r of rows) for (let i=0;i<r.length;i++){ const v=r[i]; if (v instanceof Date) r[i] = isNaN(v) ? null : dateToISO(v); else if (typeof v === 'string') { const t=v.trim(); r[i] = t===''?null:t; } }
+  return rows;
+}
+async function addFiles(list){
+  for (const f of Array.from(list)) {
+    try {
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, {type:'array', cellDates:true, dense:false});
+      const sheets = wb.SheetNames.map(n => ({name:n, rows: sheetRows(wb.Sheets[n])})).filter(s => s.rows.length > 1);
+      if (!sheets.length) { alertBox('#dataAlerts', 'warn', `<b>${esc(f.name)}</b>: no tiene hojas con datos.`); continue; }
+      sheets.sort((a,b) => b.rows.length - a.rows.length);
+      const key = 'f' + (state.files.length + 1) + '_' + f.name.replace(/[^A-Za-z0-9_.-]/g, '_');
+      state.files.push({ key, name: f.name, sheets, sheetIdx: 0 });
+    } catch (e) { alertBox('#dataAlerts', 'err', `<b>${esc(f.name)}</b>: no se pudo leer (${esc(e.message)}).`); }
+  }
+  renderFileList();
+}
+function renderFileList(){
+  $('#filesSummary').textContent = state.files.length ? `${state.files.length} archivo(s) cargado(s).` : '';
+  $('#analyzeBtn').disabled = !(state.files.length && engine.ready);
+  if (!state.inspect) {
+    const wrap = $('#fileCards'); wrap.innerHTML = '';
+    for (const f of state.files) {
+      const card = document.createElement('div'); card.className = 'filecard';
+      card.innerHTML = `<div class="head"><span class="name">${esc(f.name)}</span>
+        <label class="f">Hoja <select data-sheet="${esc(f.key)}">${f.sheets.map((s,i)=>`<option value="${i}" ${i===f.sheetIdx?'selected':''}>${esc(s.name)} (${s.rows.length-1} filas)</option>`).join('')}</select></label>
+        <button class="btn ghost small" data-remove="${esc(f.key)}">Quitar</button></div>`;
+      wrap.appendChild(card);
+    }
+    wireFileCardEvents();
+  }
+}
+function wireFileCardEvents(){
+  document.querySelectorAll('[data-sheet]').forEach(s => s.addEventListener('change', () => { const f = state.files.find(x=>x.key===s.dataset.sheet); f.sheetIdx = +s.value; state.inspect = null; renderFileList(); }));
+  document.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => { state.files = state.files.filter(x=>x.key!==b.dataset.remove); state.inspect = null; $('#fileCards').innerHTML=''; $('#goConfigCard').style.display='none'; renderFileList(); }));
+}
+
+$('#analyzeBtn').addEventListener('click', analyze);
+async function analyze(){
+  if (!engine.ready) { alertBox('#dataAlerts', 'warn', 'El motor Python aún se está cargando; espere un momento.'); return; }
+  $('#dataAlerts').innerHTML = '';
+  $('#analyzeBtn').disabled = true; $('#analyzeBtn').textContent = 'Analizando…';
+  try {
+    const tables = {}, names = {};
+    for (const f of state.files) { tables[f.key] = f.sheets[f.sheetIdx].rows; names[f.key] = f.name + ' · ' + f.sheets[f.sheetIdx].name; }
+    const res = JSON.parse(await engine.call('inspect', {tablesJson: JSON.stringify(tables), namesJson: JSON.stringify(names)}));
+    state.inspect = res; state.roles = {}; state.mappings = {};
+    for (const t of res.tablas) { state.roles[t.key] = t.rol_sugerido; state.mappings[t.key] = Object.assign({}, t.mapeos_por_rol[t.rol_sugerido]); }
+    renderInspect();
+    $('#goConfigCard').style.display = '';
+  } catch (e) { alertBox('#dataAlerts', 'err', 'Error al analizar: ' + esc(e.message)); }
+  $('#analyzeBtn').disabled = false; $('#analyzeBtn').textContent = 'Analizar bases y detectar columnas';
+}
+function renderInspect(){
+  const wrap = $('#fileCards'); wrap.innerHTML = '';
+  for (const t of state.inspect.tablas) {
+    const f = state.files.find(x => x.key === t.key);
+    const role = state.roles[t.key];
+    const card = document.createElement('div'); card.className = 'filecard'; card.dataset.key = t.key;
+    const roleOpts = Object.keys(ROLE_LABELS).map(r => `<option value="${r}" ${r===role?'selected':''}>${ROLE_LABELS[r]}</option>`).join('');
+    card.innerHTML = `<div class="head"><span class="name">${esc(f.name)}</span><span class="badge">${t.filas.toLocaleString('es-CO')} filas · ${t.columnas.length} columnas</span>
+      <label class="f">Hoja <select data-sheet="${esc(f.key)}">${f.sheets.map((s,i)=>`<option value="${i}" ${i===f.sheetIdx?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+      <label class="f">Rol de la base <select data-role="${esc(t.key)}">${roleOpts}</select></label>
+      <button class="btn ghost small" data-remove="${esc(t.key)}">Quitar</button></div>
+      <div class="small muted" style="margin-top:6px">Puntajes de detección: ${Object.entries(t.scores_rol).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,s])=>`${ROLE_LABELS[r]} (${s})`).join(' · ')}</div>
+      <div class="mapwrap"></div>
+      <details style="margin-top:8px"><summary class="small muted">Vista previa (5 filas)</summary><div class="tablewrap" style="max-height:220px"><table class="t"><thead><tr>${t.columnas.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.preview.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+    wrap.appendChild(card);
+    renderMapping(card, t);
+  }
+  wireFileCardEvents();
+  document.querySelectorAll('[data-role]').forEach(s => s.addEventListener('change', () => {
+    const key = s.dataset.role; state.roles[key] = s.value;
+    const t = state.inspect.tablas.find(x => x.key === key);
+    state.mappings[key] = s.value === 'omitir' ? {} : Object.assign({}, t.mapeos_por_rol[s.value]);
+    renderMapping(s.closest('.filecard'), t);
+  }));
+}
+function renderMapping(card, t){
+  const role = state.roles[t.key]; const wrap = card.querySelector('.mapwrap');
+  if (role === 'omitir') { wrap.innerHTML = '<div class="alert warn">Esta tabla no se usará.</div>'; return; }
+  const fields = t.campos_rol[role]; const mp = state.mappings[t.key]; const req = REQUIRED[role] || [];
+  const missing = req.filter(r => !mp[r]);
+  wrap.innerHTML = `<div class="small" style="margin-top:8px">${missing.length ? `<span class="badge err">Faltan campos requeridos: ${missing.map(m=>fields[m]).join(', ')}</span>` : '<span class="badge ok">Campos requeridos completos</span>'}</div>
+    <div class="map-grid">${Object.entries(fields).map(([f, lab]) => `<label class="f">${esc(lab)}${req.includes(f)?' <span class="req">*</span>':''}<select data-map="${esc(t.key)}" data-field="${f}"><option value="">(ninguna)</option>${t.columnas.map(c=>`<option value="${esc(c)}" ${mp[f]===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`).join('')}</div>`;
+  wrap.querySelectorAll('[data-map]').forEach(s => s.addEventListener('change', () => { if (s.value) state.mappings[t.key][s.dataset.field] = s.value; else delete state.mappings[t.key][s.dataset.field]; renderMapping(card, t); }));
+}
+$('#goConfigBtn').addEventListener('click', () => {
+  const problems = [];
+  const roleCount = {};
+  for (const t of state.inspect.tablas) { const r = state.roles[t.key]; if (r === 'omitir') continue; roleCount[r] = (roleCount[r]||0)+1; const miss = (REQUIRED[r]||[]).filter(x => !state.mappings[t.key][x]); if (miss.length) problems.push(`${t.nombre}: faltan ${miss.join(', ')}`); }
+  if (!Object.keys(roleCount).length) problems.push('Debe usar al menos una base.');
+  if (!roleCount.incapacidades && !roleCount.enfermedad_laboral && !roleCount.pve) problems.push('Se necesita al menos una base de eventos (incapacidades, PVE o enfermedad laboral).');
+  $('#dataAlerts').innerHTML = '';
+  if (problems.length) { alertBox('#dataAlerts', 'err', '<b>Corrija antes de continuar:</b><br>' + problems.map(esc).join('<br>')); return; }
+  $('#tabConfig').disabled = false; showView('config');
+});
+$('#backDataBtn').addEventListener('click', () => showView('datos'));
+
+/* ---------------- Datos de demostración (sintéticos, generados en el navegador) ---------------- */
+$('#demoBtn').addEventListener('click', () => {
+  const rnd = mulberry32(7); const N = 600;
+  const cargos = [['OPERARIO DE PRODUCCIÓN',2.2,1.7],['CONDUCTOR REPARTIDOR',2.5,1.5],['AUXILIAR DE BODEGA',1.9,1.2],['MECÁNICO',1.5,1.1],['SUPERVISOR',0.9,0.8],['AUXILIAR ADMINISTRATIVO',0.5,0.5],['REPRESENTANTE DE VENTAS',0.8,0.7],['ANALISTA',0.4,0.4]];
+  const plantas = [['PLANTA BOGOTÁ',1.15],['PLANTA MEDELLÍN',1.0],['PLANTA CALI',1.3],['PLANTA BARRANQUILLA',0.9],['OFICINA CENTRAL',0.6]];
+  const dxEG = [['J00','RINOFARINGITIS AGUDA',2],['A09','DIARREA Y GASTROENTERITIS',2],['M54.5','LUMBAGO NO ESPECIFICADO',4],['M75.1','SÍNDROME DE MANGUITO ROTATORIO',8],['G56.0','SÍNDROME DEL TÚNEL CARPIANO',10],['F41.1','TRASTORNO DE ANSIEDAD',6],['R51','CEFALEA',1],['K29.7','GASTRITIS',2],['J02.9','FARINGITIS AGUDA',2],['M77.1','EPICONDILITIS LATERAL',7],['S93.4','ESGUINCE DE TOBILLO',7],['I10','HIPERTENSIÓN ESENCIAL',3]];
+  const dxEL = [['G56.0','SÍNDROME DEL TÚNEL CARPIANO'],['M75.1','SÍNDROME DE MANGUITO ROTATORIO'],['M77.1','EPICONDILITIS LATERAL'],['M51.1','TRASTORNO DE DISCO LUMBAR'],['H83.3','HIPOACUSIA NEUROSENSORIAL POR RUIDO']];
+  const d0 = new Date(2018,0,1), d1 = new Date(2024,11,31);
+  const rdate = (a,b) => new Date(a.getTime() + rnd()*(b.getTime()-a.getTime()));
+  const iso = dateToISO; const pick = (arr) => arr[Math.floor(rnd()*arr.length)];
+  const P=[['Cédula','Cargo','Área','Sede','Sexo','Fecha nacimiento','Fecha ingreso','Fecha retiro','Estado']], I=[['CEDULA','FECHA INICIO','FECHA FIN','DIAS','CIE10','DIAGNOSTICO','TIPO']], V=[['Identificación','Fecha evaluación','Programa','Clasificación']], A=[['Documento','Fecha accidente','Severidad','Días incapacidad','Mecanismo']], E=[['Identificación','Fecha en firme','CIE-10','Diagnóstico','Origen']];
+  for (let i=0;i<N;i++){
+    const c = cargos[Math.floor(rnd()*cargos.length)], p = plantas[Math.floor(rnd()*plantas.length)]; const id = 10000000 + i*53;
+    const nac = new Date(1962+Math.floor(rnd()*40), Math.floor(rnd()*12), 1+Math.floor(rnd()*28)); const ing = rdate(new Date(2005,0,1), new Date(2024,6,1));
+    const ret = rnd()<0.2 ? rdate(new Date(Math.max(ing.getTime(), d0.getTime())), d1) : null; const fin = ret || d1; const ini = ing > d0 ? ing : d0;
+    P.push([id, c[0], c[0].includes('OPERARIO')||c[0].includes('SUPERVISOR')?'PRODUCCIÓN':c[0].includes('CONDUCTOR')||c[0].includes('BODEGA')?'LOGÍSTICA':'ADMINISTRATIVO', p[0], rnd()<0.65?'M':'F', iso(nac), iso(ing), ret?iso(ret):null, ret?'RETIRADO':'ACTIVO']);
+    if (fin <= ini) continue; const years = (fin-ini)/31557600000; const lat = Math.exp((rnd()-0.5)*1.2); const base = c[1]*p[1]*lat; const prone = rnd() < 0.12*c[2]*lat;
+    const nInc = Math.round(base*0.9*years*(0.5+rnd()));
+    for (let k=0;k<nInc;k++){ const f = rdate(ini, fin); let dx = pick(dxEG); if (prone && rnd()<0.5) dx = pick(dxEG.filter(x=>x[0][0]==='M'||x[0]==='G56.0')); const dias = Math.max(1, Math.round(dx[2]*(0.3+rnd()*1.6))); const ff = new Date(f.getTime()+(dias-1)*86400000); I.push([id, iso(f), iso(ff), dias, dx[0], dx[1], 'ENFERMEDAD GENERAL']); }
+    const nAt = Math.round(0.1*c[1]*years*(rnd()*2)); for (let k=0;k<nAt;k++){ const f = rdate(ini, fin); const dias = Math.round(rnd()*rnd()*30); A.push([id, iso(f), dias>30?'GRAVE':'LEVE', dias, pick(['CAÍDA AL MISMO NIVEL','GOLPEADO POR OBJETO','SOBREESFUERZO','ATRAPAMIENTO'])]); if (dias>0) I.push([id, iso(f), iso(new Date(f.getTime()+(dias-1)*86400000)), dias, 'S61.0', 'HERIDA DE DEDO', 'ACCIDENTE DE TRABAJO']); }
+    let prev = 0; for (let y=ini.getFullYear(); y<=fin.getFullYear(); y++){ if (rnd()<0.7){ const f = new Date(y, 2+Math.floor(rnd()*8), 1+Math.floor(rnd()*27)); if (f>=ini && f<=fin){ const ps = Math.min(0.85, 0.1+0.18*c[2]*lat*(prone?1.8:1)); const r = rnd(); let cl = (prev>=2 && r<0.25)?3:(r<ps*0.35?2:(r<ps?1:0)); V.push([id, iso(f), 'OSTEOMUSCULAR', ['SANO','SINTOMÁTICO','SOSPECHOSO','CASO'][cl]]); prev = cl; } } }
+    const haz = 0.004*c[2]*lat*(prone?2.2:1)*(1+0.15*prev); if (rnd() < 1-Math.exp(-haz*years)){ const f = rdate(new Date(ini.getTime()+0.3*(fin-ini)), fin); const dx = pick(dxEL); E.push([id, iso(f), dx[0], dx[1], 'ENFERMEDAD LABORAL']); for (let k=0;k<1+Math.floor(rnd()*2);k++){ const ff = rdate(f, fin>f?fin:new Date(f.getTime()+86400000)); const dias = 3+Math.round(rnd()*20); I.push([id, iso(ff), iso(new Date(ff.getTime()+(dias-1)*86400000)), dias, dx[0], dx[1], 'ENFERMEDAD LABORAL']); } }
+  }
+  state.files = [
+    {key:'demo_planta', name:'DEMO_PLANTA_PERSONAL.xlsx', sheets:[{name:'Planta', rows:P}], sheetIdx:0},
+    {key:'demo_inc', name:'DEMO_INCAPACIDADES.xlsx', sheets:[{name:'Incapacidades', rows:I}], sheetIdx:0},
+    {key:'demo_pve', name:'DEMO_PVE_OSTEOMUSCULAR.xlsx', sheets:[{name:'PVE', rows:V}], sheetIdx:0},
+    {key:'demo_at', name:'DEMO_ACCIDENTES_TRABAJO.xlsx', sheets:[{name:'AT', rows:A}], sheetIdx:0},
+    {key:'demo_el', name:'DEMO_ENFERMEDAD_LABORAL.xlsx', sheets:[{name:'EL', rows:E}], sheetIdx:0},
+  ];
+  state.inspect = null; $('#fileCards').innerHTML = ''; renderFileList();
+  alertBox('#dataAlerts', 'info', 'Se cargaron 5 bases sintéticas de demostración (600 trabajadores, 2018–2024). Pulse <b>Analizar bases</b>.');
+});
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* =====================================================================
+   2 · Entrenamiento
+   ===================================================================== */
+$('#trainBtn').addEventListener('click', train);
+async function train(){
+  const hz = Array.from(document.querySelectorAll('.hz:checked')).map(x => +x.value);
+  if (!hz.length) { alertBox('#trainAlerts', 'err', 'Seleccione al menos un horizonte.'); return; }
+  const roles = {}, mappings = {};
+  for (const t of state.inspect.tablas) { if (state.roles[t.key] !== 'omitir') { roles[t.key] = state.roles[t.key]; mappings[t.key] = state.mappings[t.key]; } }
+  const umb = $('#cfgUmbral').value;
+  const config = { horizontes: hz, fecha_corte: $('#cfgFecha').value || null, umbral_ausentismo: umb.startsWith('P') ? umb : Number(umb), max_cohortes: +$('#cfgCohortes').value, min_positivos: +$('#cfgMinPos').value,
+    min_positivos_patologia: +$('#cfgMinPat').value, el_fuente_base: $('#cfgElBase').checked, el_fuente_incapacidad: $('#cfgElInc').checked, el_fuente_pve_caso: $('#cfgElPve').checked, modo_rapido: $('#cfgRapido').checked };
+  $('#trainAlerts').innerHTML = ''; $('#console').textContent = ''; $('#trainBtn').disabled = true; $('#trainBtn').textContent = 'Entrenando…';
+  const t0 = performance.now();
+  engine.onProgress = (p, m) => { $('#progBar').style.width = p + '%'; $('#progText').textContent = `${p} % · ${m}`; logConsole(`[${String(p).padStart(3)}%] ${m}`); };
+  try {
+    const res = JSON.parse(await engine.call('run', {rolesJson: JSON.stringify(roles), mappingsJson: JSON.stringify(mappings), configJson: JSON.stringify(config)}));
+    state.results = res; state.excelCache = {};
+    const secs = ((performance.now() - t0)/1000).toFixed(0);
+    logConsole(`Entrenamiento terminado en ${secs} s.`); res.log.forEach(l => logConsole(l));
+    const trainedHz = Object.keys(res.horizontes).map(Number).sort((a,b)=>a-b);
+    state.hz = trainedHz.find(h => (res.horizontes[h].modelos.el||{}).estado === 'entrenado') ?? trainedHz[0];
+    ['#tabEntren','#tabResult','#tabDesc'].forEach(s => $(s).disabled = false);
+    renderAll(); showView('entren');
+  } catch (e) { alertBox('#trainAlerts', 'err', '<b>Error durante el entrenamiento:</b> ' + esc(e.message)); logConsole('ERROR: ' + e.message); }
+  $('#trainBtn').disabled = false; $('#trainBtn').textContent = 'Entrenar modelos';
+}
+
+/* =====================================================================
+   Gráficas (Chart.js) · paleta validada, marcas finas, tooltips
+   ===================================================================== */
+const C = { s1:'#257de0', s2:'#f47230', s3:'#00b894', s4:'#f2a600', s5:'#ee7fac', s6:'#008a17', s7:'#6a4ce2', s8:'#ec4647', grid:'#e6eaf0', ref:'#9aa3b2', text:'#191919', text2:'#666666' };
+Chart.defaults.font.family = 'Inter, system-ui, sans-serif'; Chart.defaults.color = C.text2; Chart.defaults.borderColor = C.grid;
+function destroyChart(id){ if (state.charts[id]) { state.charts[id].destroy(); delete state.charts[id]; } }
+function mkChart(id, cfg){ destroyChart(id); const ctx = document.getElementById(id); if (!ctx) return null; cfg.options = Object.assign({responsive:true, maintainAspectRatio:false, animation:false}, cfg.options||{}); cfg.options.plugins = Object.assign({legend:{display:false}}, cfg.options.plugins||{}); const ch = new Chart(ctx, cfg); state.charts[id] = ch; return ch; }
+function lineChart(id, series, xLab, yLab, extra={}){
+  const ds = series.map((s,i) => ({label:s.label, data:s.points.map(p=>({x:p[0], y:p[1]})), borderColor:s.color||C.s1, backgroundColor:'transparent', borderWidth:s.dash?1.5:2, borderDash:s.dash?[5,4]:[], pointRadius:s.points.length<=15?4:0, pointHoverRadius:5, tension:0, parsing:false}));
+  return mkChart(id, {type:'line', data:{datasets:ds}, options:{scales:{x:{type:'linear', min:0, max:extra.xmax ?? 1, title:{display:true, text:xLab}, grid:{color:C.grid}}, y:{min:0, max:extra.ymax ?? 1, title:{display:true, text:yLab}, grid:{color:C.grid}}}, plugins:{legend:{display:series.length>1, labels:{boxWidth:14, usePointStyle:true}}, tooltip:{mode:'nearest', intersect:false, callbacks:{label:(c)=>`${c.dataset.label}: x=${c.parsed.x.toFixed(3)}, y=${c.parsed.y.toFixed(3)}`}}}}});
+}
+function barChart(id, labels, values, color, opts={}){
+  const horizontal = opts.horizontal !== false;
+  return mkChart(id, {type:'bar', data:{labels, datasets:[{label:opts.label||'', data:values, backgroundColor:color, borderRadius:4, borderSkipped:'start', maxBarThickness:28, categoryPercentage:.8, barPercentage:.9}]},
+    options:{indexAxis: horizontal?'y':'x', scales:{x:{grid:{display:!horizontal, color:C.grid}, title:{display:!!opts.xLab, text:opts.xLab||''}, beginAtZero:true, ticks: horizontal ? {callback:(v)=>typeof v==='number'?v.toLocaleString('es-CO'):v} : {autoSkip:false, font:{size:11}}}, y:{grid:{display:horizontal, color:C.grid}, title:{display:!!opts.yLab, text:opts.yLab||''}, beginAtZero:true, ticks: horizontal ? {autoSkip:false, font:{size:11}, callback:function(v){ const l = this.getLabelForValue(v); return typeof l==='string' && l.length>34 ? l.slice(0,32)+'…' : l; }} : {callback:(v)=>typeof v==='number'?v.toLocaleString('es-CO'):v}}},
+      plugins:{tooltip:{callbacks:{label:(c)=> opts.tip ? opts.tip(c.dataIndex) : `${c.dataset.label||''} ${fmt(c.parsed[horizontal?'x':'y'])}`}}}}});
+}
+// Exportación PNG: se vuelve a dibujar la gráfica en un lienzo fuera de pantalla (1400×700, 2x) con título
+function chartTitle(id){ const btn = document.querySelector(`[data-png="${id}"]`); const h = btn && btn.closest('.charthead') ? btn.closest('.charthead').querySelector('h3') : null; return h ? h.textContent : id; }
+function exportChartPNG(id, subtitle){
+  const live = state.charts[id]; if (!live) return null;
+  const cfg = JSON.parse(JSON.stringify({type: live.config.type, data: live.config.data, options: live.config.options}));
+  cfg.options.responsive = false; cfg.options.animation = false; cfg.options.devicePixelRatio = 2;
+  cfg.options.plugins = cfg.options.plugins || {}; cfg.options.plugins.title = {display:true, text:[chartTitle(id), subtitle||''].filter(Boolean), color:C.text, font:{size:15, weight:'600'}, padding:{top:6, bottom:12}};
+  if (live.options.plugins && live.options.plugins.refLine) cfg.options.plugins.refLine = live.options.plugins.refLine;
+  // restaurar callbacks que JSON no conserva
+  const srcY = live.options.scales.y.ticks, srcX = live.options.scales.x.ticks;
+  if (srcY && srcY.callback) cfg.options.scales.y.ticks.callback = srcY.callback; if (srcX && srcX.callback) cfg.options.scales.x.ticks.callback = srcX.callback;
+  const canvas = document.createElement('canvas'); canvas.width = 1400; canvas.height = 700; canvas.style.width = '1400px'; canvas.style.height = '700px';
+  const ch = new Chart(canvas, cfg); const url = canvas.toDataURL('image/png'); ch.destroy(); return url;
+}
+// línea de referencia (prevalencia) para barras de deciles
+const refLinePlugin = { id:'refLine', afterDatasetsDraw(chart, args, opts){ if (!opts || opts.value == null) return; const {ctx, chartArea, scales} = chart; const y = scales.y.getPixelForValue(opts.value); ctx.save(); ctx.strokeStyle = C.ref; ctx.setLineDash([5,4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(chartArea.left, y); ctx.lineTo(chartArea.right, y); ctx.stroke(); ctx.fillStyle = C.text2; ctx.font = '11px Inter, sans-serif'; ctx.fillText(opts.label||'', chartArea.left+4, y-4); ctx.restore(); } };
+Chart.register(refLinePlugin);
+
+/* =====================================================================
+   3 · Render de la pestaña Entrenamiento
+   ===================================================================== */
+function hzPills(containerId, onPick){
+  const c = $(containerId); c.innerHTML = '';
+  for (const h of Object.keys(state.results.horizontes).map(Number).sort((a,b)=>a-b)) { const b = document.createElement('button'); b.textContent = h + ' meses'; b.classList.toggle('active', h === state.hz); b.addEventListener('click', () => { state.hz = h; onPick(); }); c.appendChild(b); }
+}
+function renderAll(){ renderEntren(); renderResult(); renderDownloads(); }
+document.querySelectorAll('#targetPills button').forEach(b => b.addEventListener('click', () => { state.target = b.dataset.t; document.querySelectorAll('#targetPills button').forEach(x=>x.classList.toggle('active', x===b)); renderEntren(); }));
+
+function renderEntren(){
+  const R = state.results; const H = R.horizontes[state.hz]; hzPills('#hzPillsEntren', renderAll);
+  const m = H.modelos[state.target] || {}; const met = m.metricas || {};
+  const lab = state.target === 'el' ? 'enfermedad laboral' : 'ausentismo alto';
+  const k = $('#entrenKpis'); k.innerHTML = '';
+  const kp = (l, v, hint) => k.insertAdjacentHTML('beforeend', `<div class="kpi"><div class="lab">${l}</div><div class="val">${v}</div><div class="hint">${hint||''}</div></div>`);
+  kp('Estado', esc(m.estado||'—'), m.modo ? `modo ${esc(m.modo)}` + (m.desde_horizonte ? ` desde ${m.desde_horizonte} m` : '') : '');
+  kp('ROC-AUC', fmt(met.roc_auc,3), 'ordenamiento (0,5 = azar)');
+  kp('PR-AUC', fmt(met.pr_auc,3), `prevalencia test ${pct(met.prevalencia_test)}`);
+  kp('Lift decil 10', fmt(met.lift_top10,2), `recall decil 10: ${pct(met.recall_top10)}`);
+  kp('Positivos', `${fmt(met.positivos_train,0)} / ${fmt(met.positivos_test,0)}`, 'entrenamiento / prueba');
+  kp('Brier', fmt(met.brier,4), met.calibracion_metodo ? `calibración ${esc(met.calibracion_metodo)}` : '');
+  const note = $('#entrenNote'); note.innerHTML = '';
+  if (m.nota) note.innerHTML = `<div class="alert warn">${esc(m.nota)}</div>`;
+  if (m.estado === 'no_disponible' || m.estado === 'insuficiente') note.innerHTML += `<div class="alert err">No se pudo entrenar el modelo de ${lab} para ${state.hz} meses (positivos insuficientes). Revise las fuentes de la etiqueta o amplíe la ventana de datos.</div>`;
+  if (state.target === 'aus' && H.umbral_ausentismo_dias != null) note.innerHTML += `<div class="alert info">Ausentismo alto = ≥ ${fmt(H.umbral_ausentismo_dias,0)} días de incapacidad en ${state.hz} meses.</div>`;
+  // gráficas
+  if (met.roc_curve) {
+    lineChart('chRoc', [{label:`ROC (AUC ${fmt(met.roc_auc,3)})`, points:met.roc_curve, color:C.s1}, {label:'Azar', points:[[0,0],[1,1]], color:C.ref, dash:true}], 'Tasa de falsos positivos', 'Sensibilidad (recall)');
+    lineChart('chPr', [{label:`Precisión-recall (AP ${fmt(met.pr_auc,3)})`, points:met.pr_curve, color:C.s2}, {label:`Prevalencia ${pct(met.prevalencia_test)}`, points:[[0,met.prevalencia_test],[1,met.prevalencia_test]], color:C.ref, dash:true}], 'Recall', 'Precisión');
+    const dec = met.deciles.slice().sort((a,b)=>a.decil-b.decil);
+    const chD = barChart('chDec', dec.map(d=>'D'+d.decil), dec.map(d=>+(d.tasa_observada*100).toFixed(2)), C.s3, {horizontal:false, xLab:'Decil de probabilidad (10 = mayor riesgo)', yLab:'% con el evento', tip:(i)=>`Decil ${dec[i].decil}: ${fmt(dec[i].tasa_observada*100,1)} % observado · lift ${fmt(dec[i].lift)} · n=${dec[i].n}`});
+    if (chD) { chD.options.plugins.refLine = {value: met.prevalencia_test*100, label:`prevalencia ${pct(met.prevalencia_test)}`}; chD.update(); }
+    const cal = met.calibracion || []; const mx = Math.max(0.05, ...cal.map(p=>Math.max(p[0],p[1])))*1.1;
+    lineChart('chCal', [{label:'Observado vs predicho', points:cal, color:C.s7}, {label:'Calibración perfecta', points:[[0,0],[mx,mx]], color:C.ref, dash:true}], 'Probabilidad predicha', 'Frecuencia observada', {xmax:mx, ymax:mx});
+    const hp = met.hist_proba; barChart('chHist', hp.edges.slice(0,-1).map((e,i)=>`${(e*100).toFixed(0)}–${(hp.edges[i+1]*100).toFixed(0)} %`), hp.counts, C.s1, {horizontal:false, xLab:'Probabilidad calibrada', yLab:'Trabajadores (prueba)'});
+  } else { ['chRoc','chPr','chDec','chCal','chHist'].forEach(destroyChart); }
+  const imp = (m.importancias||{}).por_variable || [];
+  if (imp.length) { const top = imp.slice(0,15); barChart('chImp', top.map(i=>i.variable), top.map(i=>+(i.importancia*100).toFixed(2)), C.s7, {xLab:'Importancia (Gini, %)', tip:(i)=>`${top[i].variable}: ${fmt(top[i].importancia*100,2)} %`}); } else destroyChart('chImp');
+  // patologías
+  const pats = H.modelos.patologias || {};
+  const rows = Object.entries(pats).map(([g, p]) => ({grupo: R.grupos_patologicos[g] || g, estado: p.estado, modo: p.modo, n: p.n_positivos, auc: p.metricas.roc_auc, pr: p.metricas.pr_auc, prev: p.metricas.prevalencia_test, lift: p.metricas.lift_top10}));
+  $('#patMetricsWrap').innerHTML = rows.length ? tableHTML(rows, [['grupo','Grupo patológico'],['estado','Estado'],['modo','Modo'],['n','Positivos (entrenamiento)'],['prev','Prevalencia test'],['auc','ROC-AUC'],['pr','PR-AUC'],['lift','Lift decil 10']], {prev:'pct'}) : '<div class="alert info">No se entrenaron modelos por patología (se requieren incapacidades con diagnóstico y suficientes positivos).</div>';
+  $('#cohortesInfo').innerHTML = R.cohortes.map(c => `<b>${c.horizonte} meses:</b> ${c.n_cohortes} cohorte(s) · fechas de corte ${c.fechas_corte.join(', ') || '—'}`).join('<br>') + `<br><b>Población puntuada:</b> ${fmt(R.poblacion_prediccion,0)} trabajadores activos a ${R.fecha_corte} · <b>Ventana de datos:</b> ${R.ventana_datos[0]} a ${R.ventana_datos[1]}`;
+  $('#logOut').textContent = R.log.join('\n');
+}
+function tableHTML(rows, cols, formats={}){
+  if (!rows || !rows.length) return '<div class="alert info">Sin datos.</div>';
+  cols = cols || Object.keys(rows[0]).map(k => [k, k.replace(/_/g,' ')]);
+  const numeric = (k) => rows.some(r => typeof r[k] === 'number');
+  const th = cols.map(([k,l]) => `<th class="${numeric(k)?'num':''}" data-k="${esc(k)}">${esc(l)}</th>`).join('');
+  const body = rows.map(r => '<tr>' + cols.map(([k]) => { let v = r[k]; const f = formats[k]; if (f === 'pct' && typeof v === 'number') v = pct(v); else if (f === 'int' && typeof v === 'number') v = fmt(Math.round(v), 0); else if (typeof v === 'number') v = fmt(v, Number.isInteger(v)?0:(Math.abs(v)<1?3:2)); return `<td class="${numeric(k)?'num':''}">${esc(v)}</td>`; }).join('') + '</tr>').join('');
+  return `<table class="t"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+/* =====================================================================
+   4 · Resultados
+   ===================================================================== */
+const TABLE_DEFS = [
+  ['el_por_cargo','EL por cargo'],['el_por_planta','EL por planta'],['el_por_area','EL por área'],['el_por_regional','EL por regional'],['el_patologias_global','Patologías EL (mezcla)'],['el_patologia_por_cargo','Patología EL × cargo'],['el_patologia_por_planta','Patología EL × planta'],
+  ['aus_por_cargo','Ausentismo por cargo'],['aus_por_planta','Ausentismo por planta'],['aus_por_area','Ausentismo por área'],['aus_por_regional','Ausentismo por regional'],['patologias','Patologías (incapacidad)'],['planta_x_patologia','Planta × patología'],['patologias_historico_36m','Histórico 36 m por patología'],['top_diagnosticos_36m','Top diagnósticos 36 m']];
+let currentTable = 'el_por_cargo';
+function renderResult(){
+  const R = state.results; const H = R.horizontes[state.hz]; hzPills('#hzPillsRes', renderAll);
+  const T = H.tablas || {}; const preds = R.predicciones; const h = state.hz;
+  $('#resultSub').textContent = `Horizonte ${h} meses · fecha de corte ${R.fecha_corte} · ${fmt(R.poblacion_prediccion,0)} trabajadores activos`;
+  const k = $('#resKpis'); k.innerHTML = '';
+  const kp = (l, v, hint) => k.insertAdjacentHTML('beforeend', `<div class="kpi"><div class="lab">${l}</div><div class="val">${v}</div><div class="hint">${hint||''}</div></div>`);
+  const sum = (key) => preds.reduce((a,r) => a + (r[key]||0), 0);
+  const elKey = `prob_el_${h}m`, ausKey = `prob_aus_${h}m`;
+  if (preds.length && elKey in preds[0]) { const s = sum(elKey); kp('Casos esperados de enfermedad laboral', fmt(s,1), `${pct(s/preds.length)} de la población · ${H.modelos.el.modo === 'extrapolado' ? 'extrapolado' : 'modelo directo'}`); kp('Trabajadores en decil 10 (EL)', fmt(preds.filter(r=>r[`decil_el_${h}m`]===10).length,0), 'prioridad de intervención'); }
+  if (preds.length && ausKey in preds[0]) { const s = sum(ausKey); kp('Esperados con ausentismo alto', fmt(s,1), `≥ ${fmt(H.umbral_ausentismo_dias ?? (H.modelos.aus||{}).umbral_dias,0)} días en ${h} m`); }
+  if (T.patologias && T.patologias.length) kp('Patología principal (incapacidad)', esc(T.patologias[0].grupo_patologico.split(' (')[0]), `${fmt(T.patologias[0].trabajadores_esperados_con_incapacidad,0)} trabajadores esperados`);
+  if (T.el_patologias_global && T.el_patologias_global.length) { const top = T.el_patologias_global.slice().sort((a,b)=>b.casos_el_esperados-a.casos_el_esperados)[0]; kp('Patología principal (EL)', esc(top.grupo_patologico.split(' (')[0]), `${fmt(top.participacion_pct,0)} % de los casos esperados`); }
+  const notes = $('#resNotes'); notes.innerHTML = '';
+  for (const key of ['el','aus']) { const m = H.modelos[key]||{}; if (m.nota) notes.innerHTML += `<div class="alert warn">${esc(m.nota)}</div>`; }
+  // gráficas
+  const shortLab = (v) => String(v ?? '').replace(/\s*\([^)]*\)\s*$/, '');
+  const bar = (id, rows, labKey, valKey, color, tipFn) => { if (rows && rows.length) { const r = rows.slice(0,15); barChart(id, r.map(x=>shortLab(x[labKey])), r.map(x=>x[valKey]), color, {tip:(i)=>tipFn(r[i])}); } else destroyChart(id); };
+  bar('chElCargo', T.el_por_cargo, 'cargo', 'casos_esperados', C.s2, r => `${r.cargo}: ${fmt(r.casos_esperados,1)} casos esperados · prob. media ${fmt(r.prob_media,1)} % · n=${r.n_trabajadores} · RR ${fmt(r.riesgo_relativo)}`);
+  bar('chElPlanta', T.el_por_planta, 'planta', 'casos_esperados', C.s2, r => `${r.planta}: ${fmt(r.casos_esperados,1)} casos esperados · prob. media ${fmt(r.prob_media,1)} % · n=${r.n_trabajadores}`);
+  bar('chElPat', (T.el_patologias_global||[]).slice().sort((a,b)=>b.casos_el_esperados-a.casos_el_esperados), 'grupo_patologico', 'casos_el_esperados', C.s7, r => `${r.grupo_patologico}: ${fmt(r.casos_el_esperados,1)} casos (${fmt(r.participacion_pct,1)} %) · histórico ${r.casos_el_historicos}`);
+  bar('chPat', T.patologias, 'grupo_patologico', 'trabajadores_esperados_con_incapacidad', C.s1, r => `${r.grupo_patologico}: ${fmt(r.trabajadores_esperados_con_incapacidad,0)} trabajadores · ${fmt(r.prob_media_pct,1)} % · hist. 36 m: ${r.incapacidades_hist_36m} incapacidades, ${fmt(r.dias_hist_36m,0)} días`);
+  bar('chAusCargo', T.aus_por_cargo, 'cargo', 'casos_esperados', C.s3, r => `${r.cargo}: ${fmt(r.casos_esperados,1)} esperados · prob. media ${fmt(r.prob_media,1)} % · n=${r.n_trabajadores} · días hist. 36 m ${fmt(r.dias_incap_hist_36m,0)}`);
+  bar('chAusPlanta', T.aus_por_planta, 'planta', 'casos_esperados', C.s3, r => `${r.planta}: ${fmt(r.casos_esperados,1)} esperados · prob. media ${fmt(r.prob_media,1)} % · n=${r.n_trabajadores}`);
+  // tablas
+  const pills = $('#tablePills'); pills.innerHTML = '';
+  const avail = TABLE_DEFS.filter(([k]) => T[k] && T[k].length);
+  if (!avail.find(([k]) => k === currentTable)) currentTable = avail.length ? avail[0][0] : null;
+  for (const [k, l] of avail) { const b = document.createElement('button'); b.textContent = l; b.classList.toggle('active', k === currentTable); b.addEventListener('click', () => { currentTable = k; renderResult(); }); pills.appendChild(b); }
+  $('#resTableWrap').innerHTML = currentTable ? tableHTML(T[currentTable]) : '<div class="alert info">Sin tablas.</div>';
+  // heatmap cargo × patología
+  const hm = T.cargo_x_patologia;
+  if (hm && hm.length) {
+    const cols = Object.keys(hm[0]).filter(c => c !== 'cargo' && c !== 'total'); const mx = Math.max(...hm.flatMap(r => cols.map(c => r[c]||0)), 1);
+    const shade = (v) => { const t = Math.sqrt(v/mx); const steps = ['#ffffff','#cce3fd','#9dc8f7','#6aabf1','#338ced','#2370cd','#1757ac','#0e3d7e']; const i = Math.min(7, Math.floor(t*7.99)); return [steps[i], i>=4?'#fff':'#191919']; };
+    $('#heatWrap').innerHTML = `<table class="t heat"><thead><tr><th>Cargo</th>${cols.map(c=>`<th class="num">${esc(c.split(' (')[0])}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>${hm.map(r => `<tr><td>${esc(r.cargo)}</td>${cols.map(c => { const [bg,fg] = shade(r[c]||0); return `<td class="h" style="background:${bg};color:${fg}" title="${esc(c)}: ${fmt(r[c],1)}">${fmt(r[c],1)}</td>`; }).join('')}<td class="h"><b>${fmt(r.total,1)}</b></td></tr>`).join('')}</tbody></table>`;
+  } else $('#heatWrap').innerHTML = '<div class="alert info">No disponible (requiere modelos por patología).</div>';
+  renderPredTable();
+}
+function renderPredTable(){
+  const R = state.results; const h = state.hz; const preds = R.predicciones;
+  const sortSel = $('#predSort'); const sortKeys = R.columnas_predicciones.filter(c => /^prob_.*_\d+m$/.test(c) && c.endsWith(`_${h}m`));
+  if (!sortSel.dataset.hz || sortSel.dataset.hz !== String(h)) { sortSel.innerHTML = sortKeys.map(k => `<option value="${k}">${k.replace('prob_','probabilidad ').replace(`_${h}m`,'')}</option>`).join(''); sortSel.dataset.hz = String(h); }
+  const key = sortSel.value || sortKeys[0]; const q = ($('#predFilter').value || '').toLowerCase();
+  let rows = preds.filter(r => !q || String(r.identificacion).toLowerCase().includes(q) || String(r.cargo||'').toLowerCase().includes(q) || String(r.planta||'').toLowerCase().includes(q));
+  rows = rows.slice().sort((a,b) => (b[key]||0) - (a[key]||0)).slice(0, 300);
+  const cols = [['identificacion','Identificación'],['cargo','Cargo'],['planta','Planta'],['area','Área'],['edad_t0','Edad'],['antiguedad_meses_t0','Antigüedad (m)'],['inc_n_36m','Incap. 36 m'],['inc_dias_36m','Días 36 m'],['at_n_36m','AT 36 m'],['pve_clasif_ultima','PVE última'],['el_previa','EL previa'],[`prob_el_${h}m`,`P(EL) ${h} m`],[`decil_el_${h}m`,'Decil EL'],[`prob_aus_${h}m`,`P(aus. alto) ${h} m`]].filter(([k]) => k in (preds[0]||{}));
+  const fm = {}; fm[`prob_el_${h}m`] = 'pct'; fm[`prob_aus_${h}m`] = 'pct'; fm.edad_t0 = 'int'; fm.antiguedad_meses_t0 = 'int';
+  $('#predWrap').innerHTML = tableHTML(rows, cols, fm);
+  $('#predCount').textContent = `${rows.length} de ${preds.length} trabajadores (máx. 300 mostrados; el Excel contiene todos).`;
+}
+$('#predFilter').addEventListener('input', renderPredTable); $('#predSort').addEventListener('change', renderPredTable);
+
+/* =====================================================================
+   5 · Descargas (capability downloads o enlace directo) e interpretación
+   ===================================================================== */
+let downloadsCap = undefined; // undefined = no resuelto
+async function getDownloads(){
+  if (downloadsCap !== undefined) return downloadsCap;
+  try { if (window.claude && typeof window.claude.use === 'function') { downloadsCap = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(()=>r(null), 12000))]); } else downloadsCap = null; } catch (e) { downloadsCap = null; }
+  return downloadsCap;
+}
+async function saveFile(blob, filename){
+  const dl = await getDownloads();
+  if (dl) { try { await dl.save({filename, data: blob}); return 'saved'; } catch (e) { if (e && e.code === 'declined') return 'declined'; console.warn('downloads.save falló, usando enlace', e); } }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000); return 'link'; } catch (e) { return 'error'; }
+}
+function renderDownloads(){
+  const c = $('#dlButtons'); c.innerHTML = '';
+  for (const h of Object.keys(state.results.horizontes).map(Number).sort((a,b)=>a-b)) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = `Excel ${h} meses`; b.addEventListener('click', () => downloadExcel(h, b)); c.appendChild(b); }
+}
+async function downloadExcel(h, btn){
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Generando…'; $('#dlAlerts').innerHTML = '';
+  try {
+    if (!state.excelCache[h]) state.excelCache[h] = JSON.parse(await engine.call('excel', {h}));
+    const sheets = state.excelCache[h]; const wb = XLSX.utils.book_new();
+    for (const [name, rows] of Object.entries(sheets)) { const ws = XLSX.utils.json_to_sheet(rows && rows.length ? rows : [{info:'sin datos'}]); const keys = rows && rows.length ? Object.keys(rows[0]) : ['info']; ws['!cols'] = keys.map(k => ({wch: Math.min(60, Math.max(10, k.length + 2, ...rows.slice(0,200).map(r => String(r[k] ?? '').length)))})); XLSX.utils.book_append_sheet(wb, ws, name.slice(0,31)); }
+    const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+    const r = await saveFile(new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `modelo_enfermedad_laboral_${h}m.xlsx`);
+    if (r === 'declined') alertBox('#dlAlerts', 'warn', 'Descarga cancelada.'); else if (r === 'error') alertBox('#dlAlerts', 'err', 'No se pudo descargar el archivo en este visor.');
+  } catch (e) { alertBox('#dlAlerts', 'err', 'Error generando Excel: ' + esc(e.message)); }
+  btn.disabled = false; btn.textContent = old;
+}
+$('#dlJson').addEventListener('click', async () => { await saveFile(new Blob([JSON.stringify(state.results)], {type:'application/json'}), 'resultados_modelo_el.json'); });
+const TARGET_LABEL = {el:'Enfermedad laboral', aus:'Ausentismo alto'};
+document.querySelectorAll('[data-png]').forEach(b => b.addEventListener('click', async () => { const id = b.dataset.png; const isTrain = ['chRoc','chPr','chDec','chCal','chHist','chImp'].includes(id); const url = exportChartPNG(id, `${isTrain ? TARGET_LABEL[state.target] + ' · ' : ''}horizonte ${state.hz} meses`); if (!url) return; const blob = await (await fetch(url)).blob(); await saveFile(blob, `${id.replace('ch','').toLowerCase()}_${state.hz}m${isTrain ? '_' + state.target : ''}.png`); }));
+$('#dlAllPng').addEventListener('click', async () => {
+  const btn = $('#dlAllPng'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'Generando gráficas…';
+  try {
+    const zip = new JSZip(); const R = state.results; const saveHz = state.hz, saveT = state.target;
+    for (const h of Object.keys(R.horizontes).map(Number)) {
+      state.hz = h;
+      for (const t of ['el','aus']) { state.target = t; renderEntren(); for (const id of ['chRoc','chPr','chDec','chCal','chHist','chImp']) { const url = exportChartPNG(id, `${TARGET_LABEL[t]} · horizonte ${h} meses`); if (url) zip.file(`${h}m/entrenamiento_${t}_${id.replace('ch','').toLowerCase()}.png`, url.split(',')[1], {base64:true}); } }
+      renderResult(); for (const id of ['chElCargo','chElPlanta','chElPat','chPat','chAusCargo','chAusPlanta']) { const url = exportChartPNG(id, `horizonte ${h} meses`); if (url) zip.file(`${h}m/resultados_${id.replace('ch','').toLowerCase()}.png`, url.split(',')[1], {base64:true}); }
+    }
+    state.hz = saveHz; state.target = saveT; renderAll();
+    const blob = await zip.generateAsync({type:'blob'}); await saveFile(blob, 'graficas_modelo_enfermedad_laboral.zip');
+  } catch (e) { alertBox('#dlAlerts', 'err', 'Error generando el ZIP: ' + esc(e.message)); }
+  btn.disabled = false; btn.textContent = old;
+});
+
+/* ---------------- Interpretación con Claude (capability sample) ---------------- */
+function buildSummary(){
+  const R = state.results; const out = {fecha_corte: R.fecha_corte, ventana_datos: R.ventana_datos, poblacion: R.poblacion_prediccion, fuentes: R.fuentes, diagnostico: R.diagnostico, cohortes: R.cohortes, horizontes: {}};
+  for (const [h, H] of Object.entries(R.horizontes)) {
+    const m = (k) => { const x = H.modelos[k]||{}; const me = x.metricas||{}; return {estado:x.estado, modo:x.modo, nota:x.nota, roc_auc:me.roc_auc, pr_auc:me.pr_auc, prevalencia_test:me.prevalencia_test, lift_top10:me.lift_top10, recall_top10:me.recall_top10, brier:me.brier, positivos_train:me.positivos_train, importancias_top: ((x.importancias||{}).por_variable||[]).slice(0,10)}; };
+    const T = H.tablas||{}; const top = (k, n=8) => (T[k]||[]).slice(0,n);
+    out.horizontes[h] = {umbral_ausentismo_dias: H.umbral_ausentismo_dias, enfermedad_laboral: m('el'), ausentismo: m('aus'), patologias_modelos: Object.fromEntries(Object.entries(H.modelos.patologias||{}).map(([g,p])=>[R.grupos_patologicos[g]||g, {auc:p.metricas.roc_auc, positivos:p.n_positivos}])),
+      el_por_cargo: top('el_por_cargo'), el_por_planta: top('el_por_planta'), el_patologias: top('el_patologias_global'), aus_por_cargo: top('aus_por_cargo'), aus_por_planta: top('aus_por_planta'), patologias_incapacidad: top('patologias'), plan_deciles: (H.plan_deciles||[]).slice(0,4)};
+    const preds = R.predicciones; const ek = `prob_el_${h}m`, ak = `prob_aus_${h}m`;
+    out.horizontes[h].casos_el_esperados = preds.length && ek in preds[0] ? +preds.reduce((a,r)=>a+(r[ek]||0),0).toFixed(1) : null;
+    out.horizontes[h].ausentismo_alto_esperado = preds.length && ak in preds[0] ? +preds.reduce((a,r)=>a+(r[ak]||0),0).toFixed(1) : null;
+  }
+  out.log_avisos = R.log.filter(l => l.includes('AVISO') || l.includes('ERROR'));
+  return out;
+}
+const INTERP_PROMPT = `Eres un experto en seguridad y salud en el trabajo (SG-SST, Colombia) y en ciencia de datos. A continuación recibes, en JSON, el resumen de un modelo predictivo de enfermedad laboral y ausentismo entrenado con las bases de una empresa (planta de personal, incapacidades, PVE, accidentes de trabajo, enfermedad laboral). Redacta en español una interpretación ejecutiva para la gerencia y el equipo de SST, en formato Markdown con estos apartados:
+1. Calidad del modelo y de los datos (qué tan confiable es cada horizonte: AUC, PR-AUC frente a prevalencia, lift, modo directo o extrapolado, avisos de la bitácora).
+2. Hallazgos principales: cargos, plantas/sedes y patologías con mayor riesgo de enfermedad laboral y de ausentismo en 12, 36 y 60 meses, con los números clave (casos esperados, probabilidad media, riesgo relativo).
+3. Factores que más pesan en el modelo y cómo se relacionan con la vigilancia epidemiológica.
+4. Recomendaciones concretas y priorizadas para el SG-SST y los PVE (intervenciones por decil de riesgo, cargos/plantas a intervenir, exámenes y tamizajes, control de peligros, ajustes de tarea), con horizonte de implementación.
+5. Limitaciones y próximos pasos (datos faltantes, sesgos, validación, actualización del modelo).
+Sé concreto, usa viñetas y cifras, no inventes datos que no estén en el JSON y aclara cuando una cifra sea una estimación o extrapolación.
+
+JSON:
+`;
+$('#copySummaryBtn').addEventListener('click', async () => { const txt = INTERP_PROMPT + JSON.stringify(buildSummary()); try { await navigator.clipboard.writeText(txt); $('#interpOut').textContent = 'Resumen copiado al portapapeles. Péguelo en una conversación con Claude para obtener la interpretación.'; } catch (e) { $('#interpOut').textContent = txt; } });
+$('#interpBtn').addEventListener('click', async () => {
+  const out = $('#interpOut'); const btn = $('#interpBtn');
+  let sample = null;
+  try { if (window.claude && typeof window.claude.use === 'function') sample = await Promise.race([window.claude.use('sample'), new Promise(r => setTimeout(()=>r(null), 12000))]); } catch (e) { sample = null; }
+  if (!sample) { out.textContent = 'La interpretación automática solo está disponible cuando esta app se abre dentro de Claude (claude.ai). Use “Copiar resumen para Claude” y péguelo en una conversación con Claude para obtener la lectura ejecutiva.'; return; }
+  btn.disabled = true; out.textContent = 'Pensando…';
+  try {
+    const res = await sample(INTERP_PROMPT + JSON.stringify(buildSummary()), {modelTier:'complex', onText: ({text}) => { out.textContent = text; }});
+    out.textContent = res.text + (res.truncated ? '\n\n[respuesta truncada]' : '');
+  } catch (e) { out.textContent = e && e.code === 'not_granted' ? 'No se concedió permiso para consultar a Claude.' : 'No fue posible obtener la interpretación' + (e && e.message ? ': ' + e.message : '.'); }
+  btn.disabled = false;
+});
+
+/* ---------------- Arranque ---------------- */
+engine.start().then(() => { renderFileList(); }).catch(e => { setEngineStatus('err', 'No se pudo iniciar el motor Python'); alertBox('#dataAlerts', 'err', 'No se pudo cargar Pyodide (se requiere conexión a internet la primera vez): ' + esc(e.message)); });
+</script>
+</body>
+</html>
